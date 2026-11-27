@@ -171,6 +171,8 @@ export const authOptions: NextAuthOptions = {
     GitHub({
       clientId: process.env.GITHUB_OAUTH_CLIENT_ID ?? "",
       clientSecret: process.env.GITHUB_OAUTH_CLIENT_SECRET ?? "",
+      // GitHub includes this issuer in OAuth callbacks (RFC 9207).
+      issuer: "https://github.com/login/oauth",
       profile(profile) {
         return {
           id: String(profile.id),
