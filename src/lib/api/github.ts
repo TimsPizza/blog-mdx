@@ -9,7 +9,6 @@ import {
   type UpsertDocRequest,
   type UpsertDocResponse,
 } from "@/lib/api/types";
-import { ReadCache } from "@/lib/cache/read-cache";
 import { AppError } from "@/types/error";
 import { err, ok, okAsync, ResultAsync } from "neverthrow";
 import { Octokit } from "octokit";
@@ -20,6 +19,7 @@ type GitHubContentStoreConfig = {
   branch?: string;
   docsPath?: string;
   token: string;
+  onWrite?: () => void;
 };
 
 type GitHubFileEntry = {
@@ -35,7 +35,6 @@ type ParsedFrontmatter = {
 };
 
 const FRONTMATTER_REGEX = /^---\n([\s\S]*?)\n---\n?/;
-const DEFAULT_CACHE_TTL_MS = 60 * 60 * 1000;
 
 function parseFrontmatter(source: string): ParsedFrontmatter {
   if (!source.startsWith("---")) {
@@ -301,65 +300,83 @@ export class GitHubContentStore {
   private readonly branch?: string;
   private readonly docsPath: string;
   private readonly octokit: Octokit;
-  private readonly cacheTtlMs: number;
-  private readonly fileCache: ReadCache<{ content: string; sha: string }>;
-  private readonly dirCache: ReadCache<GitHubFileEntry[]>;
-  private lastCacheRefreshAt: number;
+  private readonly onWrite?: () => void;
 
   constructor(config: GitHubContentStoreConfig) {
     this.owner = config.owner;
     this.repo = config.repo;
     this.branch = config.branch;
     this.docsPath = normalizePath(config.docsPath ?? "");
-    this.octokit = new Octokit({ auth: config.token });
-    this.cacheTtlMs = DEFAULT_CACHE_TTL_MS;
-    this.fileCache = new ReadCache({
-      ttlMs: this.cacheTtlMs,
-      logPrefix: "article-blob",
+    this.onWrite = config.onWrite;
+    this.octokit = new Octokit({
+      auth: config.token,
+      // Application reads use Next's tagged cache. Keep raw GitHub operations
+      // fresh so neither another worker nor an in-flight read can restore stale data.
+      request: {
+        fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+          fetch(input, { ...init, cache: "no-store" }),
+      },
     });
-    this.dirCache = new ReadCache({
-      ttlMs: this.cacheTtlMs,
-      logPrefix: "article-dir",
-    });
-    this.lastCacheRefreshAt = Date.now();
   }
 
-  listAllCategories(): ResultAsync<string[], AppError> {
-    return this.listDirectory(this.docsPath).map((entries) =>
+  getRevision(): ResultAsync<string, AppError> {
+    return this.request(
+      this.octokit.rest.repos.listCommits({
+        owner: this.owner,
+        repo: this.repo,
+        sha: this.branch,
+        per_page: 1,
+      }),
+      "Failed to read content revision",
+    ).andThen((response) => {
+      const revision = response.data[0]?.sha;
+      return revision
+        ? ok(revision)
+        : err(AppError.notFound("Content repository has no commits"));
+    });
+  }
+
+  listAllCategories(revision?: string): ResultAsync<string[], AppError> {
+    return this.listDirectory(this.docsPath, revision).map((entries) =>
       entries
         .filter((entry) => entry.type === "dir")
         .map((entry) => entry.name),
     );
   }
 
-  listDocsByCategory(category: string): ResultAsync<MdxDocument[], AppError> {
+  listDocsByCategory(
+    category: string,
+    revision?: string,
+  ): ResultAsync<MdxDocument[], AppError> {
     const categoryPath = this.joinPath(this.docsPath, category);
-    return this.listDirectory(categoryPath).andThen((entries) => {
+    return this.listDirectory(categoryPath, revision).andThen((entries) => {
       const mdxFiles = entries.filter(
         (entry) => entry.type === "file" && entry.name.endsWith(".mdx"),
       );
       return ResultAsync.combine(
-        mdxFiles.map((entry) => this.getDoc(entry.path)),
+        mdxFiles.map((entry) => this.getDoc(entry.path, revision)),
       );
     });
   }
 
-  listDocsWithContent(): ResultAsync<MdxDocument[], AppError> {
-    return this.listAllCategories().andThen((categories) =>
+  listDocsWithContent(revision?: string): ResultAsync<MdxDocument[], AppError> {
+    return this.listAllCategories(revision).andThen((categories) =>
       ResultAsync.combine(
-        categories.map((category) => this.listDocsByCategory(category)),
+        categories.map((category) => this.listDocsByCategory(category, revision)),
       ).map((batches) => batches.flat()),
     );
   }
 
   listDocsWithContentFresh(): ResultAsync<MdxDocument[], AppError> {
-    this.clearReadCaches();
     return this.listDocsWithContent();
   }
 
-  getDoc(pathToMdxFile: string): ResultAsync<MdxDocument, AppError> {
+  getDoc(
+    pathToMdxFile: string,
+    revision?: string,
+  ): ResultAsync<MdxDocument, AppError> {
     const resolvedPath = this.resolveDocPath(pathToMdxFile);
-    return this.readFile(resolvedPath).map((file) => {
+    return this.readFile(resolvedPath, revision).map((file) => {
       const { meta, body } = parseFrontmatter(file.content);
       const docPath = this.toDocPath(resolvedPath);
       return {
@@ -372,7 +389,6 @@ export class GitHubContentStore {
   }
 
   getDocFresh(pathToMdxFile: string): ResultAsync<MdxDocument, AppError> {
-    this.invalidateFile(this.resolveDocPath(pathToMdxFile));
     return this.getDoc(pathToMdxFile);
   }
 
@@ -676,19 +692,15 @@ export class GitHubContentStore {
 
   private listDirectory(
     path: string,
+    revision?: string,
   ): ResultAsync<GitHubFileEntry[], AppError> {
-    this.refreshCachesIfStale();
     const normalized = normalizePath(path);
-    const cached = this.dirCache.get(normalized);
-    if (cached) {
-      return okAsync(cached);
-    }
     return this.request(
       this.octokit.rest.repos.getContent({
         owner: this.owner,
         repo: this.repo,
         path: normalized || "",
-        ref: this.branch,
+        ref: revision ?? this.branch,
       }),
       `Failed to list ${normalized || "root"}`,
     ).map((response) => {
@@ -701,30 +713,24 @@ export class GitHubContentStore {
             sha: entry.sha,
             type: entry.type as "file" | "dir",
           }));
-        this.dirCache.set(normalized, entries);
         return entries;
       }
       const empty: GitHubFileEntry[] = [];
-      this.dirCache.set(normalized, empty);
       return empty;
     });
   }
 
   private readFile(
     path: string,
+    revision?: string,
   ): ResultAsync<{ content: string; sha: string }, AppError> {
-    this.refreshCachesIfStale();
     const normalized = normalizePath(path);
-    const cached = this.fileCache.get(normalized);
-    if (cached) {
-      return okAsync(cached);
-    }
     return this.request(
       this.octokit.rest.repos.getContent({
         owner: this.owner,
         repo: this.repo,
         path: normalized,
-        ref: this.branch,
+        ref: revision ?? this.branch,
       }),
       `Failed to read ${normalized}`,
     ).andThen((response) => {
@@ -737,7 +743,6 @@ export class GitHubContentStore {
         : "";
 
       const value = { content, sha };
-      this.fileCache.set(normalized, value);
       return ok(value);
     });
   }
@@ -775,11 +780,9 @@ export class GitHubContentStore {
         contentSha: response.data.content.sha,
         commitSha: response.data.commit.sha,
       };
-      this.fileCache.set(normalized, {
-        content: args.content,
-        sha: result.contentSha,
-      });
-      this.invalidateDirectories(normalized);
+      // Notify for each committed write, even if a later step of a move or
+      // newsletter enqueue fails and the overall request returns an error.
+      this.onWrite?.();
       return ok(result);
     });
   }
@@ -812,34 +815,8 @@ export class GitHubContentStore {
         );
       }
       const result = { commitSha: response.data.commit.sha };
-      this.invalidateFile(normalized);
-      this.invalidateDirectories(normalized);
+      this.onWrite?.();
       return ok(result);
     });
-  }
-
-  private invalidateFile(path: string) {
-    const normalized = normalizePath(path);
-    this.fileCache.invalidate(normalized);
-  }
-
-  private invalidateDirectories(path: string) {
-    const normalized = normalizePath(path);
-    const dir = normalized.split("/").slice(0, -1).join("/");
-    this.dirCache.invalidate(dir);
-    this.dirCache.invalidate(this.docsPath);
-  }
-
-  private clearReadCaches() {
-    this.fileCache.clear();
-    this.dirCache.clear();
-    this.lastCacheRefreshAt = Date.now();
-  }
-
-  private refreshCachesIfStale() {
-    if (this.cacheTtlMs <= 0) return;
-    const now = Date.now();
-    if (now - this.lastCacheRefreshAt < this.cacheTtlMs) return;
-    this.clearReadCaches();
   }
 }

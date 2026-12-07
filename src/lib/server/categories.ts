@@ -1,4 +1,5 @@
 import { type MdxDocument } from "@/lib/api/types";
+import { isPublicDocument } from "@/lib/server/content-visibility";
 
 export interface Category {
   id: number;
@@ -12,6 +13,7 @@ export function buildCategoriesFromDocs(docs: MdxDocument[]): Category[] {
   let nextId = 1;
 
   for (const doc of docs) {
+    if (!isPublicDocument(doc)) continue;
     const slugPath = doc.path.replace(/\.mdx?$/i, "");
     const categoryFromPath = slugPath.includes("/")
       ? slugPath.split("/")[0]

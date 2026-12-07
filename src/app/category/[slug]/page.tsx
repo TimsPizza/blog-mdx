@@ -24,9 +24,7 @@ export default async function CategoryPage({
   const resolvedParams = await params;
   const slug = resolvedParams.slug;
 
-  const { posts: allPosts, categories } = await getPostListingData({
-    fresh: true,
-  }).match(
+  const { posts: allPosts, categories } = await getPostListingData().match(
     (data) => data,
     () => ({ posts: [], categories: [] }),
   );

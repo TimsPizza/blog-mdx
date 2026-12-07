@@ -1,7 +1,13 @@
 import { GitHubContentStore } from "@/lib/api/github";
 import { type MdxDocument } from "@/lib/api/types";
+import {
+  CONTENT_CACHE_TAG,
+  CONTENT_CACHE_TTL_SECONDS,
+} from "@/lib/server/content-cache";
+import { revalidateContentRoutes } from "@/lib/server/content-revalidation";
 import { AppError } from "@/types/error";
 import { err, errAsync, ok, type Result, ResultAsync } from "neverthrow";
+import { unstable_cache } from "next/cache";
 
 type RepoConfig = {
   owner: string;
@@ -69,15 +75,45 @@ export function getContentStore(): Result<GitHubContentStore, AppError> {
       branch: repoConfig.branch,
       docsPath: "content",
       token,
+      onWrite: revalidateContentRoutes,
     });
     return ok(cachedStore);
   });
 }
 
-export function listDocuments(): ResultAsync<MdxDocument[], AppError> {
+function readCached<T>(
+  key: string,
+  read: (store: GitHubContentStore, revision: string) => ResultAsync<T, AppError>,
+): ResultAsync<T, AppError> {
   return getContentStore().match(
-    (store) => store.listDocsWithContent(),
+    (store) =>
+      store.getRevision().andThen((revision) => {
+        const readSnapshot = unstable_cache(
+          async () => {
+            const result = await read(store, revision);
+            if (result.isErr()) throw result.error;
+            return result.value;
+          },
+          // Immutable snapshots keep a slow pre-write read from repopulating
+          // the current revision's cache after invalidation.
+          ["mdx-content", process.env.MDX_REPO_URL ?? "", revision, key],
+          {
+            tags: [CONTENT_CACHE_TAG],
+            revalidate: CONTENT_CACHE_TTL_SECONDS,
+          },
+        );
+        return ResultAsync.fromPromise(
+          readSnapshot(),
+          (error) => AppError.fromUnknown(error, { tag: "FETCH" }),
+        );
+      }),
     (error) => errAsync(error),
+  );
+}
+
+export function listDocuments(): ResultAsync<MdxDocument[], AppError> {
+  return readCached("documents", (store, revision) =>
+    store.listDocsWithContent(revision),
   );
 }
 
@@ -92,25 +128,28 @@ export function getDocument(
   path: string,
   options: { fresh?: boolean } = {},
 ): ResultAsync<MdxDocument, AppError> {
+  if (!options.fresh) {
+    return readCached(`document:${path}`, (store, revision) =>
+      store.getDoc(path, revision),
+    );
+  }
   return getContentStore().match(
-    (store) => (options.fresh ? store.getDocFresh(path) : store.getDoc(path)),
+    (store) => store.getDocFresh(path),
     (error) => errAsync(error),
   );
 }
 
 export function listAllCategories(): ResultAsync<string[], AppError> {
-  return getContentStore().match(
-    (store) => store.listAllCategories(),
-    (error) => errAsync(error),
+  return readCached("categories", (store, revision) =>
+    store.listAllCategories(revision),
   );
 }
 
 export function listDocsByCategory(
   category: string,
 ): ResultAsync<MdxDocument[], AppError> {
-  return getContentStore().match(
-    (store) => store.listDocsByCategory(category),
-    (error) => errAsync(error),
+  return readCached(`category:${category}`, (store, revision) =>
+    store.listDocsByCategory(category, revision),
   );
 }
 

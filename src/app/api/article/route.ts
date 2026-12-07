@@ -1,6 +1,9 @@
-import { requireAdminResult } from "@/lib/server/admin-auth";
-import { revalidateContentRoutes } from "@/lib/server/content-revalidation";
+import {
+  requireAdminResult,
+  requireAdminSession,
+} from "@/lib/server/admin-auth";
 import { getContentStore, listDocuments } from "@/lib/server/content-store";
+import { isPublicDocument } from "@/lib/server/content-visibility";
 import { enqueueArticleForNewsletter } from "@/lib/server/newsletter";
 import { mapDocToPost } from "@/lib/server/posts";
 import { AppError } from "@/types/error";
@@ -104,11 +107,13 @@ const normalizeParams = (request: ArticleRequest): Record<string, unknown> =>
 
 type ArticleHandler = (
   params: Record<string, unknown>,
+  includeArchived: boolean,
 ) => ResultAsync<unknown, AppError>;
 
-const handleList: ArticleHandler = (params) =>
+const handleList: ArticleHandler = (params, includeArchived) =>
   listDocuments().map((docs) => {
-    let posts = docs.map(mapDocToPost);
+    const visibleDocs = includeArchived ? docs : docs.filter(isPublicDocument);
+    let posts = visibleDocs.map(mapDocToPost);
     const status = stringValue(params.status);
     const tag = stringValue(params.tag);
     const category = stringValue(params.category);
@@ -139,7 +144,7 @@ const handleList: ArticleHandler = (params) =>
     return { items: posts };
   });
 
-const handleGet: ArticleHandler = (params) => {
+const handleGet: ArticleHandler = (params, includeArchived) => {
   const articleUid = stringValue(params.articleUid ?? params.uid);
   const articlePath = stringValue(params.articlePath ?? params.path);
   const docResult = articleUid
@@ -158,6 +163,9 @@ const handleGet: ArticleHandler = (params) => {
       : errAsync(AppError.invalidRequest("Missing article path or uid"));
 
   return docResult.andThen((doc) => {
+    if (!includeArchived && !isPublicDocument(doc)) {
+      return errAsync(AppError.notFound());
+    }
     if (!doc.meta?.uid) {
       return errAsync(AppError.invalidRequest("Article uid is missing"));
     }
@@ -320,20 +328,19 @@ export async function POST(request: Request) {
       opForLog = parsed.op;
       const params = normalizeParams(parsed);
       const handler = HANDLERS[parsed.op];
-      const run = () => handler(params);
       if (MUTATING_OPS.has(parsed.op)) {
-        return requireAdminResult().andThen(run);
+        return requireAdminResult().andThen(() => handler(params, true));
       }
-      return run();
+      return ResultAsync.fromPromise(requireAdminSession(), (error) =>
+        AppError.fromUnknown(error, {
+          tag: "AUTH",
+          message: "Admin session lookup failed",
+        }),
+      ).andThen((session) => handler(params, Boolean(session)));
     });
 
   return result.match(
-    (data) => {
-      if (opForLog && MUTATING_OPS.has(opForLog as ArticleOp)) {
-        revalidateContentRoutes();
-      }
-      return respondOk(requestId, data);
-    },
+    (data) => respondOk(requestId, data),
     (error) => respondError(requestId, error, { op: opForLog }),
   );
 }

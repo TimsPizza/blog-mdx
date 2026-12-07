@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PostsPage() {
-  const { posts, categories } = await getPostListingData({ fresh: true }).match(
+  const { posts, categories } = await getPostListingData().match(
     (data) => data,
     () => ({ posts: [], categories: [] }),
   );

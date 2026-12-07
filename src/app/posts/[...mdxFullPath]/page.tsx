@@ -31,7 +31,7 @@ export default async function PostPage({
     .join("/")
     .replace(/\.mdx?$/i, "");
 
-  const article = await getPostByPath(slugPath, { fresh: true }).match(
+  const article = await getPostByPath(slugPath).match(
     (value) => value,
     () => null,
   );

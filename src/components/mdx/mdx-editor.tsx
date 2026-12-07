@@ -2,6 +2,7 @@
 import {
   BlockTypeSelect,
   BoldItalicUnderlineToggles,
+  CodeMirrorEditor,
   CodeToggle,
   CreateLink,
   InsertCodeBlock,
@@ -25,6 +26,7 @@ import {
   tablePlugin,
   thematicBreakPlugin,
   toolbarPlugin,
+  type CodeBlockEditorDescriptor,
   type ExpressionValue,
   type JsxComponentDescriptor,
   type JsxProperties,
@@ -57,6 +59,13 @@ const CODE_BLOCK_INSERT: InsertableMarkdownItem = {
   name: "__code_block__",
   label: "code block",
   markdown: "```ts\n\n```\n",
+};
+
+// Pasted <pre> blocks can have no language, an unknown language, or metadata.
+const FALLBACK_CODE_BLOCK_EDITOR: CodeBlockEditorDescriptor = {
+  priority: 0,
+  match: () => true,
+  Editor: CodeMirrorEditor,
 };
 
 const JSX_INSERTABLE_COMPONENTS = Object.values(MDX_COMPONENT_REGISTRY).flatMap(
@@ -202,9 +211,12 @@ export function MdxEditorWithRegistry({
         linkDialogPlugin(),
         tablePlugin(),
         thematicBreakPlugin(),
-        codeBlockPlugin(),
+        codeBlockPlugin({
+          codeBlockEditorDescriptors: [FALLBACK_CODE_BLOCK_EDITOR],
+        }),
         codeMirrorPlugin({
           codeBlockLanguages: {
+            "": "Plain text",
             js: "JavaScript",
             ts: "TypeScript",
             jsx: "JSX",

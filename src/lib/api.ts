@@ -4,8 +4,9 @@ import {
   listDocuments,
   listDocumentsFresh,
 } from "@/lib/server/content-store";
+import { isPublicDocument } from "@/lib/server/content-visibility";
 import { AppError } from "@/types/error";
-import { okAsync, type ResultAsync } from "neverthrow";
+import { err, ok, okAsync, type ResultAsync } from "neverthrow";
 
 export interface PostSummary {
   id: string;
@@ -34,11 +35,11 @@ export interface Category {
 }
 
 function fetchDocs(): ResultAsync<MdxDocument[], AppError> {
-  return listDocuments();
+  return listDocuments().map((docs) => docs.filter(isPublicDocument));
 }
 
 function fetchFreshDocs(): ResultAsync<MdxDocument[], AppError> {
-  return listDocumentsFresh();
+  return listDocumentsFresh().map((docs) => docs.filter(isPublicDocument));
 }
 
 export function getAllPosts(params?: {
@@ -70,7 +71,10 @@ export function getPostByPath(
   path: string,
   options: { fresh?: boolean } = {},
 ): ResultAsync<{ post: Post; category: Category | null }, AppError> {
-  return getDocument(path, options).map((doc) => {
+  return getDocument(path, options).andThen((doc) => {
+    if (!isPublicDocument(doc)) {
+      return err(AppError.notFound());
+    }
     const categorySlug = stripMdxExtension(doc.path).split("/")[0];
     const category = categorySlug
       ? {
@@ -83,10 +87,10 @@ export function getPostByPath(
     const categories = category
       ? new Map<string, Category>([[category.path, category]])
       : new Map<string, Category>();
-    return {
+    return ok({
       post: mdxToPost(doc, categories),
       category,
-    };
+    });
   });
 }
 

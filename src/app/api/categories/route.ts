@@ -3,8 +3,8 @@ import {
   listAllCategories,
   listDocuments,
 } from "@/lib/server/content-store";
+import { isPublicCategory } from "@/lib/server/content-visibility";
 import { requireAdminResult } from "@/lib/server/admin-auth";
-import { revalidateContentRoutes } from "@/lib/server/content-revalidation";
 import { jsonError } from "@/lib/server/http";
 import { AppError } from "@/types/error";
 import { err, errAsync, ResultAsync } from "neverthrow";
@@ -21,6 +21,7 @@ export async function GET() {
           .filter((item): item is string => Boolean(item)),
       ),
     )
+    .map((categories) => categories.filter(isPublicCategory))
     .map((categories) => {
       if (!categories.includes(DEFAULT_CATEGORY)) {
         return [DEFAULT_CATEGORY, ...categories];
@@ -59,10 +60,7 @@ export async function POST(request: Request) {
         );
       }),
     )
-    .match((payload) => {
-      revalidateContentRoutes();
-      return NextResponse.json(payload);
-    }, jsonError);
+    .match((payload) => NextResponse.json(payload), jsonError);
 }
 
 export async function DELETE(request: Request) {
@@ -147,8 +145,5 @@ export async function DELETE(request: Request) {
         );
       }),
     )
-    .match((payload) => {
-      revalidateContentRoutes();
-      return NextResponse.json(payload);
-    }, jsonError);
+    .match((payload) => NextResponse.json(payload), jsonError);
 }
