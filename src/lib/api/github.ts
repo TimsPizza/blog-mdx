@@ -35,6 +35,7 @@ type ParsedFrontmatter = {
 };
 
 const FRONTMATTER_REGEX = /^---\n([\s\S]*?)\n---\n?/;
+const LIST_DOCUMENT_TIMEOUT_MS = 5_000;
 
 function parseFrontmatter(source: string): ParsedFrontmatter {
   if (!source.startsWith("---")) {
@@ -348,35 +349,44 @@ export class GitHubContentStore {
     category: string,
     revision?: string,
   ): ResultAsync<MdxDocument[], AppError> {
-    const categoryPath = this.joinPath(this.docsPath, category);
-    return this.listDirectory(categoryPath, revision).andThen((entries) => {
-      const mdxFiles = entries.filter(
-        (entry) => entry.type === "file" && entry.name.endsWith(".mdx"),
-      );
-      return ResultAsync.combine(
-        mdxFiles.map((entry) => this.getDoc(entry.path, revision)),
-      );
-    });
+    return this.listCategoryDocumentPaths(category, revision).andThen((paths) =>
+      ResultAsync.combine(paths.map((path) => this.getDoc(path, revision))),
+    );
   }
 
-  listDocsWithContent(revision?: string): ResultAsync<MdxDocument[], AppError> {
+  listDocumentPaths(revision?: string): ResultAsync<string[], AppError> {
     return this.listAllCategories(revision).andThen((categories) =>
       ResultAsync.combine(
-        categories.map((category) => this.listDocsByCategory(category, revision)),
+        categories.map((category) =>
+          this.listCategoryDocumentPaths(category, revision),
+        ),
       ).map((batches) => batches.flat()),
     );
   }
 
-  listDocsWithContentFresh(): ResultAsync<MdxDocument[], AppError> {
-    return this.listDocsWithContent();
+  private listCategoryDocumentPaths(
+    category: string,
+    revision?: string,
+  ): ResultAsync<string[], AppError> {
+    const categoryPath = this.joinPath(this.docsPath, category);
+    return this.listDirectory(categoryPath, revision).map((entries) =>
+      entries
+        .filter((entry) => entry.type === "file" && entry.name.endsWith(".mdx"))
+        .map((entry) => entry.path),
+    );
   }
 
   getDoc(
     pathToMdxFile: string,
     revision?: string,
+    options: { bestEffort?: boolean } = {},
   ): ResultAsync<MdxDocument, AppError> {
     const resolvedPath = this.resolveDocPath(pathToMdxFile);
-    return this.readFile(resolvedPath, revision).map((file) => {
+    // A failed list entry gets another chance on the next listing request.
+    const request = options.bestEffort
+      ? { retries: 0, signal: AbortSignal.timeout(LIST_DOCUMENT_TIMEOUT_MS) }
+      : undefined;
+    return this.readFile(resolvedPath, revision, request).map((file) => {
       const { meta, body } = parseFrontmatter(file.content);
       const docPath = this.toDocPath(resolvedPath);
       return {
@@ -723,6 +733,7 @@ export class GitHubContentStore {
   private readFile(
     path: string,
     revision?: string,
+    request?: { retries: number; signal: AbortSignal },
   ): ResultAsync<{ content: string; sha: string }, AppError> {
     const normalized = normalizePath(path);
     return this.request(
@@ -731,6 +742,7 @@ export class GitHubContentStore {
         repo: this.repo,
         path: normalized,
         ref: revision ?? this.branch,
+        request,
       }),
       `Failed to read ${normalized}`,
     ).andThen((response) => {

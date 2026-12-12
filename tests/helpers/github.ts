@@ -5,6 +5,7 @@ type File = { content: string; sha: string };
 /** In-memory GitHub Contents API; production Octokit and content-store code run unchanged. */
 export class GitHubFixture {
   readonly files = new Map<string, File>();
+  readonly failedReads = new Map<string, number>();
   readonly failedDeletes = new Set<string>();
   readonly failedWrites = new Set<string>();
   readonly commits: string[] = [];
@@ -40,6 +41,9 @@ export class GitHubFixture {
 
   readonly fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
+    if (url.origin !== "https://api.github.com") {
+      throw new Error(`Unexpected network request: ${url.origin}`);
+    }
     if (url.pathname === "/repos/test/blog/commits") {
       return Response.json([{ sha: this.snapshot() }]);
     }
@@ -53,6 +57,10 @@ export class GitHubFixture {
       Response.json(data, { status });
 
     if (method === "GET") {
+      const failureStatus = this.failedReads.get(path);
+      if (failureStatus !== undefined) {
+        return respond({ message: "Read failed" }, failureStatus);
+      }
       const files = this.snapshots.get(url.searchParams.get("ref") ?? "") ?? this.files;
       const delayedRead = this.delayedRead;
       if (delayedRead?.path === path) {

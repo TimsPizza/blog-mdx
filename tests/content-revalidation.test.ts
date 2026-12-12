@@ -237,6 +237,19 @@ describe("content changes invalidate readers in another server instance", () => 
     expect((await value(reader.content.listAllCategories()))).not.toContain("notes");
   });
 
+  it("does not delete a category in part when one of its articles cannot be read", async () => {
+    const writer = await worker();
+    github.article("notes/unavailable.mdx", "Unavailable");
+    github.failedReads.set("content/notes/unavailable.mdx", 403);
+
+    const response = await writer.categories.DELETE(categoryRequest("DELETE", {
+      name: "notes", mode: "delete",
+    }));
+    expect(response.status).toBe(403);
+    expect(github.commits).toEqual([]);
+    expect(github.files.has("content/notes/existing.mdx")).toBe(true);
+  });
+
   it("does not revalidate when a write fails before any commit", async () => {
     const writer = await worker();
     github.failedWrites.add("content/notes/new.mdx");

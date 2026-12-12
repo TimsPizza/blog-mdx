@@ -81,54 +81,97 @@ export function getContentStore(): Result<GitHubContentStore, AppError> {
   });
 }
 
-function readCached<T>(
+function readSnapshot<T>(
+  key: string,
+  revision: string,
+  read: () => ResultAsync<T, AppError>,
+): ResultAsync<T, AppError> {
+  const cachedRead = unstable_cache(
+    async () => {
+      const result = await read();
+      if (result.isErr()) throw result.error;
+      return result.value;
+    },
+    // Immutable snapshots keep a slow pre-write read from repopulating
+    // the current revision's cache after invalidation.
+    ["mdx-content", process.env.MDX_REPO_URL ?? "", revision, key],
+    {
+      tags: [CONTENT_CACHE_TAG],
+      revalidate: CONTENT_CACHE_TTL_SECONDS,
+    },
+  );
+  return ResultAsync.fromPromise(
+    cachedRead(),
+    (error) => AppError.fromUnknown(error, { tag: "FETCH" }),
+  );
+}
+
+function logReadError(key: string, error: AppError): AppError {
+  console.error("[content] GitHub content read failed", {
+    key,
+    code: error.code,
+    tag: error.tag,
+    githubStatus: error.details?.githubStatus,
+    message: error.message,
+  });
+  return error;
+}
+
+function readAtRevision<T>(
   key: string,
   read: (store: GitHubContentStore, revision: string) => ResultAsync<T, AppError>,
 ): ResultAsync<T, AppError> {
   return getContentStore().match(
-    (store) =>
-      store.getRevision().andThen((revision) => {
-        const readSnapshot = unstable_cache(
-          async () => {
-            const result = await read(store, revision);
-            if (result.isErr()) throw result.error;
-            return result.value;
-          },
-          // Immutable snapshots keep a slow pre-write read from repopulating
-          // the current revision's cache after invalidation.
-          ["mdx-content", process.env.MDX_REPO_URL ?? "", revision, key],
-          {
-            tags: [CONTENT_CACHE_TAG],
-            revalidate: CONTENT_CACHE_TTL_SECONDS,
-          },
-        );
-        return ResultAsync.fromPromise(
-          readSnapshot(),
-          (error) => AppError.fromUnknown(error, { tag: "FETCH" }),
-        );
-      }),
+    (store) => store.getRevision().andThen((revision) => read(store, revision)),
     (error) => errAsync(error),
-  ).mapErr((error) => {
-    console.error("[content] GitHub content read failed", {
-      key,
-      code: error.code,
-      tag: error.tag,
-      githubStatus: error.details?.githubStatus,
-      message: error.message,
-    });
-    return error;
-  });
+  ).mapErr((error) => logReadError(key, error));
+}
+
+function readCached<T>(
+  key: string,
+  read: (store: GitHubContentStore, revision: string) => ResultAsync<T, AppError>,
+): ResultAsync<T, AppError> {
+  return readAtRevision(key, (store, revision) =>
+    readSnapshot(key, revision, () => read(store, revision)),
+  );
+}
+
+function readAvailableDocuments(
+  paths: string[],
+  read: (path: string) => ResultAsync<MdxDocument, AppError>,
+): ResultAsync<MdxDocument[], AppError> {
+  return ResultAsync.combine(
+    paths.map((path) =>
+      read(path).orElse((error) => {
+        logReadError(`document:${path}`, error);
+        return ok(null);
+      }),
+    ),
+  ).map((docs) => docs.filter((doc) => doc !== null));
 }
 
 export function listDocuments(): ResultAsync<MdxDocument[], AppError> {
-  return readCached("documents", (store, revision) =>
-    store.listDocsWithContent(revision),
+  return readAtRevision("documents", (store, revision) =>
+    readSnapshot("document-paths", revision, () =>
+      store.listDocumentPaths(revision),
+    ).andThen((paths) =>
+      readAvailableDocuments(paths, (path) =>
+        readSnapshot(`document:${path}`, revision, () =>
+          store.getDoc(path, revision, { bestEffort: true }),
+        ),
+      ),
+    ),
   );
 }
 
 export function listDocumentsFresh(): ResultAsync<MdxDocument[], AppError> {
   return getContentStore().match(
-    (store) => store.listDocsWithContentFresh(),
+    (store) =>
+      store.listDocumentPaths().andThen((paths) =>
+        readAvailableDocuments(paths, (path) =>
+          store.getDoc(path, undefined, { bestEffort: true }),
+        ),
+      ),
     (error) => errAsync(error),
   );
 }

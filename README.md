@@ -18,14 +18,16 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ## Tests
 
-Run `pnpm test` for content cache and mutation regression tests. They use an in-memory
-GitHub Contents API, so no credentials or network access are needed. The suite covers
-publication, edits, category moves, archive/restore, deletion, partial failures, and
-concurrent reads. Runtime tests also exercise Next.js's actual cache and revalidation.
+Run `pnpm test` locally, or `pnpm test tests/content-cache-runtime.test.ts` for the
+article request and cache tests. The suites use an in-memory GitHub API and require
+no credentials or network access. They pass real `Request` objects to the article
+route and verify its responses after Next.js completes cache revalidation.
 
-Content reads check the current GitHub commit and cache immutable snapshots with a
-shared Next.js tag. Every committed file write immediately expires that tag and
-revalidates content routes, including when a later step of the request fails.
+Content reads check the current GitHub commit and cache the file list and each
+successful article at that revision. A failed article read is logged and omitted
+from the list for that request. The next request can retry it at the same revision.
+Every committed file write immediately expires the shared Next.js tag and revalidates
+content routes, including when a later step of the request fails.
 Revalidation affects subsequent requests; it does not push updates to open browser tabs.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
