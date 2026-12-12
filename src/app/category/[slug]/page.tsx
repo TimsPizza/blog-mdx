@@ -7,14 +7,7 @@ type CategoryParams = {
   slug: string; // category name
 };
 
-export const dynamicParams = true;
-
-export async function generateStaticParams(): Promise<CategoryParams[]> {
-  return getPostListingData().match(
-    ({ categories }) => categories.map(({ path }) => ({ slug: path })),
-    () => [],
-  );
-}
+export const dynamic = "force-dynamic";
 
 export default async function CategoryPage({
   params,

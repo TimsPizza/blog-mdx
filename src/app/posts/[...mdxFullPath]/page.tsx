@@ -1,9 +1,5 @@
 import { ArticleViewServer } from "@/components/posts/article-view-server";
-import {
-  getFeaturedMediaById,
-  getPostByPath,
-  getPostListingData,
-} from "@/lib/api";
+import { getFeaturedMediaById, getPostByPath } from "@/lib/api";
 import { decodeUrlPathSegments } from "@/lib/utils";
 import { notFound } from "next/navigation";
 
@@ -11,15 +7,7 @@ type PostParams = {
   mdxFullPath: string[];
 };
 
-export const dynamicParams = true;
-
-export async function generateStaticParams(): Promise<PostParams[]> {
-  return getPostListingData().match(
-    ({ posts }) =>
-      posts.map((post) => ({ mdxFullPath: post.slug.split("/") })),
-    () => [],
-  );
-}
+export const dynamic = "force-dynamic";
 
 export default async function PostPage({
   params,

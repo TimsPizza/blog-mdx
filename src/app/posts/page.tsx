@@ -3,6 +3,8 @@ import { PostsExplorer } from "@/components/posts/posts-explorer";
 import { getPostListingData } from "@/lib/api";
 import { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Articles",
   description: "A collection of all articles on the site.",

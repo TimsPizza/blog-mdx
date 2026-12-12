@@ -4,6 +4,8 @@ import ArticleAdminClient, {
 import { listDocuments } from "@/lib/server/content-store";
 import { mapDocToPost } from "@/lib/server/posts";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminArticlePage() {
   const docs = await listDocuments().match(
     (items) => items,

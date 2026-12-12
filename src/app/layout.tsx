@@ -19,6 +19,8 @@ import NavItem from "@/components/ui/nav-item";
 import { cn } from "@/lib/utils";
 import { NavProps } from "@/types/layout";
 
+export const maxDuration = 30;
+
 const lxgw = LXGW_WenKai_TC({
   subsets: ["latin"],
   weight: ["400"],

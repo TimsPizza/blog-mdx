@@ -108,7 +108,16 @@ function readCached<T>(
         );
       }),
     (error) => errAsync(error),
-  );
+  ).mapErr((error) => {
+    console.error("[content] GitHub content read failed", {
+      key,
+      code: error.code,
+      tag: error.tag,
+      githubStatus: error.details?.githubStatus,
+      message: error.message,
+    });
+    return error;
+  });
 }
 
 export function listDocuments(): ResultAsync<MdxDocument[], AppError> {
