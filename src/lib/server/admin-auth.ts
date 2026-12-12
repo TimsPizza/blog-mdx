@@ -1,4 +1,5 @@
 import { sessions } from "@/lib/db/schema";
+import { isLocalDevAdmin } from "@/lib/server/dev-admin";
 import { requireDb } from "@/lib/util";
 import { AppError } from "@/types/error";
 import { eq } from "drizzle-orm";
@@ -9,10 +10,16 @@ import { redirect } from "next/navigation";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function requireAdminSession() {
+  const headerStore = await headers();
+  if (isLocalDevAdmin(headerStore)) {
+    return {
+      user: { id: "local-admin" },
+      expires: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    };
+  }
   const allowed = process.env.GITHUB_PROFILE_ID;
   if (!allowed) return null;
   const cookieStore = await cookies();
-  const headerStore = await headers();
   const sessionToken =
     cookieStore.get("next-auth.session-token")?.value ??
     cookieStore.get("__Secure-next-auth.session-token")?.value ??
@@ -69,17 +76,6 @@ export function requireAdminResult(): ResultAsync<
   { user: { id: string }; expires: string },
   AppError
 > {
-  const allowed = process.env.GITHUB_PROFILE_ID;
-  if (!allowed) {
-    return errAsync(
-      new AppError({
-        code: "INTERNAL",
-        message: "GITHUB_PROFILE_ID is required.",
-        tag: "ENV",
-        expose: false,
-      }),
-    );
-  }
   return ResultAsync.fromPromise(
     requireAdminSession(),
     (error) =>
@@ -88,8 +84,18 @@ export function requireAdminResult(): ResultAsync<
         message: "Admin session lookup failed",
       }),
   ).andThen((session) => {
-    if (!session) return errAsync(AppError.unauthorized());
-    return okAsync(session);
+    if (session) return okAsync(session);
+    if (!process.env.GITHUB_PROFILE_ID) {
+      return errAsync(
+        new AppError({
+          code: "INTERNAL",
+          message: "GITHUB_PROFILE_ID is required.",
+          tag: "ENV",
+          expose: false,
+        }),
+      );
+    }
+    return errAsync(AppError.unauthorized());
   });
 }
 

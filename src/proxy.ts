@@ -1,3 +1,4 @@
+import { isLocalDevAdmin } from "@/lib/server/dev-admin";
 import { NextResponse, type NextRequest } from "next/server";
 
 const RATE_LIMIT_REQUESTS = 100;
@@ -70,6 +71,7 @@ function checkRateLimit(key: string): { retryAfter: number } | null {
 }
 
 function hasSession(req: NextRequest): boolean {
+  if (isLocalDevAdmin(req.headers)) return true;
   const auth = req.headers.get("authorization");
   const cookieHeader = req.headers.get("cookie");
   if (auth && auth.startsWith("Bearer ")) return true;

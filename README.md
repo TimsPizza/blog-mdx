@@ -16,6 +16,13 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+### Local admin access
+
+Run `pnpm dev:admin` and open [Admin](http://127.0.0.1:3000/admin) to skip
+GitHub sign-in for admin pages and their APIs. This command binds to loopback.
+It uses the configured data sources, so edits can change real articles and data.
+Keep this server private. Restart with `pnpm dev` to test normal authentication.
+
 ## Tests
 
 Run `pnpm test` locally, or `pnpm test tests/content-cache-runtime.test.ts` for the
