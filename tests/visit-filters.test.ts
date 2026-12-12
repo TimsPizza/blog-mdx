@@ -1,4 +1,10 @@
 import { GET } from "@/app/api/admin/visits/route";
+import {
+  defaults,
+  readVisitFilters,
+  visitFilterParams,
+  visitRequestParams,
+} from "@/components/admin/visit-filters";
 import { okAsync } from "neverthrow";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -9,6 +15,36 @@ vi.mock("@/lib/server/admin-auth", () => ({
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+it("restores exact filters and local calendar dates from a copied URL", () => {
+  const filters = {
+    articlePath: "笔记/a+b & c.mdx",
+    exactPath: true,
+    articleUid: "a#42",
+    ip: "2001:db8::1",
+    exactIp: true,
+    ua: "Chrome/123",
+    from: "2026-12-11",
+    to: "2026-12-11",
+    limit: "50",
+  };
+  const url = new URL(`http://localhost/admin/visits?${visitFilterParams(filters)}`);
+  const restored = readVisitFilters(url.searchParams);
+  expect(restored).toEqual(filters);
+  const request = visitRequestParams(restored);
+  expect(request.get("from")).toBe(new Date(2026, 11, 11).toISOString());
+  expect(request.get("to")).toBe(new Date(2026, 11, 11, 23, 59, 59, 999).toISOString());
+  expect(request.get("exactIp")).toBe("1");
+  expect(request.get("exactPath")).toBe("1");
+});
+
+it("keeps default filters out of history and ignores unrelated parameters", () => {
+  expect(visitFilterParams(defaults).toString()).toBe("");
+  const params = new URLSearchParams("exactIp=1&exactPath=1&limit=-1&other=value");
+  expect(readVisitFilters(params)).toEqual(defaults);
+  const partial = readVisitFilters(new URLSearchParams("ip=192.0&limit=1000"));
+  expect(visitFilterParams(partial).toString()).toBe("ip=192.0&limit=500");
 });
 
 async function visitQuery(filters: Record<string, string>) {

@@ -19,6 +19,7 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   actionClass,
@@ -27,6 +28,7 @@ import {
   panelClass,
   quietClass,
 } from "./admin-workspace";
+import { defaults, readVisitFilters, visitFilterParams, visitRequestParams } from "./visit-filters";
 
 type AdminVisitItem = {
   id: number;
@@ -37,17 +39,6 @@ type AdminVisitItem = {
   createdAt: string;
 };
 
-const defaults = {
-  articlePath: "",
-  exactPath: false,
-  articleUid: "",
-  ip: "",
-  exactIp: false,
-  ua: "",
-  from: "",
-  to: "",
-  limit: "200",
-};
 type FilterChange = Partial<typeof defaults>;
 type OnFilter = (change: FilterChange) => void;
 const fields = [
@@ -63,23 +54,6 @@ const rowClass =
   "grid grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-4 px-4 md:grid-cols-[9rem_minmax(0,1fr)_21%_16%_1rem] md:px-6";
 const filterLink =
   "relative w-fit max-w-full cursor-pointer rounded-sm text-left decoration-dotted underline-offset-4 hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring";
-
-function queryParams({ exactPath, exactIp, ...filters }: typeof defaults) {
-  const params = new URLSearchParams();
-  if (exactPath) params.set("exactPath", "1");
-  if (exactIp) params.set("exactIp", "1");
-  for (const [key, raw] of Object.entries(filters)) {
-    const value = raw.trim();
-    if (!value) continue;
-    if ((key === "from" || key === "to") && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      const time = key === "from" ? "00:00:00" : "23:59:59.999";
-      params.set(key, new Date(`${value}T${time}`).toISOString());
-    } else {
-      params.set(key, value);
-    }
-  }
-  return params;
-}
 
 function PageButtons({
   page,
@@ -459,8 +433,9 @@ function activeFilters(filters: typeof defaults) {
 }
 
 export function VisitsAdmin() {
-  const [filters, setFilters] = useState(defaults);
-  const [applied, setApplied] = useState(defaults);
+  const searchParams = useSearchParams();
+  const [applied, setApplied] = useState(() => readVisitFilters(searchParams));
+  const [filters, setFilters] = useState(applied);
   const [expanded, setExpanded] = useState(false);
   const [items, setItems] = useState<AdminVisitItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -469,10 +444,20 @@ export function VisitsAdmin() {
   const logRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    function restoreFilters() {
+      const next = readVisitFilters(new URLSearchParams(window.location.search));
+      setFilters(next);
+      load(next);
+    }
+    window.addEventListener("popstate", restoreFilters);
+    return () => window.removeEventListener("popstate", restoreFilters);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     async function loadVisits() {
       try {
-        const params = queryParams(applied);
+        const params = visitRequestParams(applied);
         const response = await fetch(`/api/admin/visits?${params}`, {
           cache: "no-store",
           signal: controller.signal,
@@ -507,9 +492,20 @@ export function VisitsAdmin() {
     setApplied({ ...next });
   }
 
+  function applyFilters(next: typeof defaults) {
+    const params = visitFilterParams(next);
+    if (params.toString() !== visitFilterParams(applied).toString()) {
+      const url = new URL(window.location.href);
+      for (const key of Object.keys(defaults)) url.searchParams.delete(key);
+      params.forEach((value, key) => url.searchParams.set(key, value));
+      window.history.pushState(null, "", url);
+    }
+    load(readVisitFilters(params));
+  }
+
   function applyChange(change: FilterChange) {
     setFilters({ ...filters, ...change });
-    load({ ...applied, ...change });
+    applyFilters({ ...applied, ...change });
     if (logRef.current && logRef.current.getBoundingClientRect().top < 0) {
       logRef.current.scrollIntoView({ block: "start" });
     }
@@ -549,7 +545,7 @@ export function VisitsAdmin() {
           className="flex flex-col gap-4 p-4 sm:px-6"
           onSubmit={(event) => {
             event.preventDefault();
-            load(filters);
+            applyFilters(filters);
           }}
         >
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -584,7 +580,7 @@ export function VisitsAdmin() {
               disabled={loading || !canReset}
               onClick={() => {
                 setFilters(defaults);
-                load(defaults);
+                applyFilters(defaults);
               }}
             >
               Reset
