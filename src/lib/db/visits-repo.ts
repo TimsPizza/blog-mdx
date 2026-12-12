@@ -6,8 +6,10 @@ import type { DrizzleDb } from "./d1";
 
 type VisitFilters = {
   articlePath?: string;
+  exactPath?: boolean;
   articleUid?: string;
   ip?: string;
+  exactIp?: boolean;
   ua?: string;
   from?: string;
   to?: string;
@@ -58,13 +60,19 @@ export class VisitsRepository {
   list(filters: VisitFilters = {}): ResultAsync<Visit[], AppError> {
     const conditions: SQL<unknown>[] = [];
     if (filters.articlePath) {
-      conditions.push(like(visits.articlePath, `%${filters.articlePath}%`));
+      conditions.push(
+        filters.exactPath
+          ? eq(visits.articlePath, filters.articlePath)
+          : like(visits.articlePath, `%${filters.articlePath}%`),
+      );
     }
     if (filters.articleUid) {
       conditions.push(eq(visits.articleUid, filters.articleUid));
     }
     if (filters.ip) {
-      conditions.push(like(visits.ip, `%${filters.ip}%`));
+      conditions.push(
+        filters.exactIp ? eq(visits.ip, filters.ip) : like(visits.ip, `%${filters.ip}%`),
+      );
     }
     if (filters.ua) {
       conditions.push(like(visits.ua, `%${filters.ua}%`));

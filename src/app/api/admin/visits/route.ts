@@ -3,7 +3,6 @@ import { requireAdminResult } from "@/lib/server/admin-auth";
 import { jsonError } from "@/lib/server/http";
 import { AppError } from "@/types/error";
 import { requireDb, stringValue } from "@/lib/util";
-import { errAsync } from "neverthrow";
 import { NextResponse } from "next/server";
 
 type AdminVisitItem = {
@@ -82,8 +81,10 @@ export async function GET(request: Request) {
       return repo
         .list({
           articlePath,
+          exactPath: searchParams.get("exactPath") === "1",
           articleUid,
           ip,
+          exactIp: searchParams.get("exactIp") === "1",
           ua,
           from: from ?? undefined,
           to: to ?? undefined,

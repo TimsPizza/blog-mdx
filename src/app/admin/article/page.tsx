@@ -7,16 +7,13 @@ import { mapDocToPost } from "@/lib/server/posts";
 export const dynamic = "force-dynamic";
 
 export default async function AdminArticlePage() {
-  const docs = await listDocuments().match(
-    (items) => items,
-    () => [],
-  );
+  const result = await listDocuments();
+  const docs = result.isOk() ? result.value : [];
   const items: ArticleListItem[] = docs.map((doc) => {
     const post = mapDocToPost(doc);
     return {
       path: post.path,
       title: post.title,
-      excerpt: post.excerpt,
       date: post.date,
       tags: post.tags,
       categories: post.categories,
@@ -24,5 +21,5 @@ export default async function AdminArticlePage() {
     };
   });
 
-  return <ArticleAdminClient initialItems={items} totalCount={items.length} />;
+  return <ArticleAdminClient initialItems={items} loadFailed={result.isErr()} />;
 }
