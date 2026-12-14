@@ -100,19 +100,8 @@ export function PostsExplorer({ categories, posts }: PostsExplorerProps) {
         }
       />
 
-      <div className="py-4">
-        <p className="text-muted-foreground/80 text-sm">
-          {`Found ${sortedPosts.length} article(s)`}
-          {search && `, include keywords "${search}"`}
-          {category &&
-            `, in category "${
-              categories.find((item) => item.id.toString() === category)
-                ?.name ?? category
-            }"`}
-        </p>
-      </div>
-
       <PostsGrid
+        resultCount={sortedPosts.length}
         posts={paginatedPosts}
         currentPage={currentPage}
         totalPages={totalPages}

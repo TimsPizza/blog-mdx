@@ -130,7 +130,8 @@ const InsertMdxComponent = () => {
   return (
     <div className="flex items-center gap-1">
       <select
-        className="border-border bg-background h-7 rounded-md border px-2 text-xs"
+        aria-label="MDX 组件"
+        className="border-border text-foreground bg-background h-7 rounded-md border px-2 text-xs"
         value={selectedName}
         onChange={(event) => setSelectedName(event.target.value)}
       >
@@ -178,6 +179,7 @@ export function MdxEditorWithRegistry({
 }: MdxEditorWithRegistryProps) {
   return (
     <MDXEditor
+      className="article-mdx"
       markdown={markdown}
       onChange={onChange}
       contentEditableClassName={contentEditableClassName}

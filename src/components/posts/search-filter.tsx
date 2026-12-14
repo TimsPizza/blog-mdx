@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type Category } from "@/lib/api";
-import { Filter, Search } from "lucide-react";
+import { RotateCcw, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface SearchFilterProps {
@@ -34,76 +34,67 @@ export function SearchFilter({
   }, [search]);
 
   return (
-    <div className="bg-card flex flex-col gap-4 rounded-lg border p-4 md:flex-row md:items-end">
-      <div className="flex-1 space-y-2">
-        <label className="text-muted-foreground text-sm font-medium">
-          Search for Posts
-        </label>
-        <div className="flex gap-2">
-          <Input
-            placeholder="Enter keywords to search..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") onSearch(searchQuery);
-            }}
-          />
-          <Button
-            aria-label="Search posts"
-            onClick={() => onSearch(searchQuery)}
-          >
-            <Search className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex gap-2">
-        <div className="w-[180px] space-y-2">
-          <label className="text-muted-foreground text-sm font-medium">
-            Sort By
-          </label>
-          <select
-            className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
-            value={sort}
-            onChange={(event) => onSortChange(event.target.value)}
-          >
-            <option value="date">Publish Time - Newest</option>
-            <option value="date-asc">Publish Time - Oldest</option>
-            <option value="views">Views - Highest</option>
-            <option value="views-asc">Views - Lowest</option>
-          </select>
-        </div>
-
-        <div className="w-[180px] space-y-2">
-          <label className="text-muted-foreground text-sm font-medium">
-            Category
-          </label>
-          <select
-            className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
-            value={category}
-            onChange={(event) => onCategoryChange(event.target.value)}
-          >
-            <option value="">All Categories</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <Button
-          variant="outline"
-          className="mt-auto"
-          onClick={() => {
-            setSearchQuery("");
-            onReset();
-          }}
+    <form
+      className="grid grid-cols-[1fr_1fr_auto] gap-2 md:grid-cols-[1fr_10rem_11rem_auto]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSearch(searchQuery);
+      }}
+    >
+      <div className="relative col-span-full md:col-span-1">
+        <Input
+          type="search"
+          aria-label="Search articles"
+          placeholder="Search articles…"
+          className="rounded-lg pr-10"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        <button
+          type="submit"
+          aria-label="Search posts"
+          className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 grid w-10 cursor-pointer place-items-center"
         >
-          <Filter className="mr-2 h-4 w-4" />
-          Reset
-        </Button>
+          <Search size={17} />
+        </button>
       </div>
-    </div>
+      <select
+        aria-label="Sort by"
+        className="border-input bg-background h-10 min-w-0 rounded-lg border px-2 text-sm"
+        value={sort}
+        onChange={(event) => onSortChange(event.target.value)}
+      >
+        <option value="date">Newest first</option>
+        <option value="date-asc">Oldest first</option>
+        <option value="views">Most viewed</option>
+        <option value="views-asc">Least viewed</option>
+      </select>
+      <select
+        aria-label="Category"
+        className="border-input bg-background h-10 min-w-0 rounded-lg border px-2 text-sm"
+        value={category}
+        onChange={(event) => onCategoryChange(event.target.value)}
+      >
+        <option value="">All categories</option>
+        {categories.map((cat) => (
+          <option key={cat.id} value={cat.id}>
+            {cat.name}
+          </option>
+        ))}
+      </select>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        title="Reset filters"
+        aria-label="Reset filters"
+        onClick={() => {
+          setSearchQuery("");
+          onReset();
+        }}
+      >
+        <RotateCcw size={16} />
+      </Button>
+    </form>
   );
 }

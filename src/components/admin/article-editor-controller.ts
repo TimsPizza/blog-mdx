@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  coverMetadata,
+  DEFAULT_FRAME,
+  isImageUrl,
+  type ImageFrame,
+} from "@/lib/image-frame";
 import { type MdxDocument } from "@/lib/api/types";
 import {
   type ArticleDraftData,
@@ -19,6 +25,7 @@ export type ArticleEditorModel = {
   category: string;
   summary: string;
   coverImageUrl: string;
+  coverFrame: ImageFrame;
   content: string;
   saving: boolean;
   saveError: string | null;
@@ -32,6 +39,7 @@ export type ArticleEditorActions = {
   setCategory: (value: string) => void;
   setSummary: (value: string) => void;
   setCoverImageUrl: (value: string) => void;
+  setCoverFrame: (frame: ImageFrame) => void;
   setContent: (value: string) => void;
   clearDraft: () => void;
   save: () => Promise<void>;
@@ -116,8 +124,10 @@ export function useArticleEditorController({
   const baseTitle = initialDoc?.meta.title?.trim() || baseFileStem;
   const baseSummary = initialDoc?.meta.summary ?? "";
   const baseCoverImageUrl = initialDoc?.meta.coverImageUrl ?? "";
+  const baseCoverFrame = initialDoc?.meta.coverFrame ?? DEFAULT_FRAME;
   const baseContent = initialDoc?.content ?? "";
-  const baseUid = initialDoc?.meta.uid ?? ensureUid();
+  const [newUid] = useState(ensureUid);
+  const baseUid = initialDoc?.meta.uid ?? newUid;
   const baseCreatedAt = initialDoc?.meta.createdAt ?? initialTimestamp;
   const preservedMeta = useMemo(
     () => ({
@@ -142,6 +152,7 @@ export function useArticleEditorController({
       category: baseCategory,
       summary: baseSummary,
       coverImageUrl: baseCoverImageUrl,
+      coverFrame: baseCoverFrame,
       content: baseContent,
       uid: baseUid,
       createdAt: baseCreatedAt,
@@ -151,6 +162,7 @@ export function useArticleEditorController({
       baseCategory,
       baseSummary,
       baseCoverImageUrl,
+      baseCoverFrame,
       baseContent,
       baseUid,
       baseCreatedAt,
@@ -254,6 +266,10 @@ export function useArticleEditorController({
     setDraftData((prev) => ({ ...prev, coverImageUrl: value }));
   }, []);
 
+  const setCoverFrame = useCallback((coverFrame: ImageFrame) => {
+    setDraftData((prev) => ({ ...prev, coverFrame }));
+  }, []);
+
   const setContent = useCallback((value: string) => {
     setDraftData((prev) => ({ ...prev, content: value }));
   }, []);
@@ -288,6 +304,13 @@ export function useArticleEditorController({
       return;
     }
 
+    if (
+      draftData.coverImageUrl.trim() &&
+      !isImageUrl(draftData.coverImageUrl.trim())
+    ) {
+      setSaveError("请填写有效的封面图片链接。");
+      return;
+    }
     setSaving(true);
     const now = nowSeconds();
     const needsMove = hasSaved && currentPath && currentPath !== nextPath;
@@ -299,6 +322,8 @@ export function useArticleEditorController({
       summary: draftData.summary.trim() || undefined,
       tags: preservedMeta.tags?.length ? preservedMeta.tags : undefined,
       coverImageUrl: draftData.coverImageUrl.trim() || undefined,
+      ...(draftData.coverImageUrl.trim() &&
+        coverMetadata(draftData.coverFrame)),
       status: nextStatus,
       originalCategory: normalizeCategory(draftData.category),
       uid: draftData.uid,
@@ -306,47 +331,51 @@ export function useArticleEditorController({
       updatedAt: now,
     };
 
-    const response = await fetch("/api/article", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        v: 1,
-        op: "upsert",
-        params: {
-          path: nextPath,
-          previousPath: needsMove ? currentPath : undefined,
-          content: draftData.content,
-          meta,
-          sha: sha || undefined,
-          message: `chore: upsert ${nextPath}`,
-        },
-      }),
-    });
+    try {
+      const response = await fetch("/api/article", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          v: 1,
+          op: "upsert",
+          params: {
+            path: nextPath,
+            previousPath: needsMove ? currentPath : undefined,
+            content: draftData.content,
+            meta,
+            sha: sha || undefined,
+            message: `chore: upsert ${nextPath}`,
+          },
+        }),
+      });
 
-    if (!response.ok) {
+      if (!response.ok) {
+        const payload = (await response.json()) as {
+          error?: { message?: string };
+        };
+        setSaveError(payload.error?.message || "保存失败。");
+        return;
+      }
+
       const payload = (await response.json()) as {
-        error?: { message?: string };
+        data?: { path?: string; newSha?: string };
       };
-      setSaveError(payload.error?.message || "保存失败。");
+
+      setCurrentPath(payload.data?.path ?? nextPath);
+      setSha(payload.data?.newSha ?? "");
+      setLastSavedAt(Date.now());
+      setHasSaved(true);
+      if (isNewArticle) {
+        clearDraft(draftKey);
+      } else {
+        commitDraft(draftKey, draftData);
+      }
+      router.refresh();
+    } catch {
+      setSaveError("保存失败，请检查网络连接后重试。");
+    } finally {
       setSaving(false);
-      return;
     }
-
-    const payload = (await response.json()) as {
-      data?: { path?: string; newSha?: string };
-    };
-
-    setCurrentPath(payload.data?.path ?? nextPath);
-    setSha(payload.data?.newSha ?? "");
-    setLastSavedAt(Date.now());
-    setHasSaved(true);
-    if (isNewArticle) {
-      clearDraft(draftKey);
-    } else {
-      commitDraft(draftKey, draftData);
-    }
-    router.refresh();
-    setSaving(false);
   }, [
     baseInfo,
     clearDraft,
@@ -375,6 +404,7 @@ export function useArticleEditorController({
       category: draftData.category,
       summary: draftData.summary,
       coverImageUrl: draftData.coverImageUrl,
+      coverFrame: draftData.coverFrame,
       content: draftData.content,
       saving,
       saveError,
@@ -387,6 +417,7 @@ export function useArticleEditorController({
       setCategory,
       setSummary,
       setCoverImageUrl,
+      setCoverFrame,
       setContent,
       clearDraft: handleClearDraft,
       save: handleSave,

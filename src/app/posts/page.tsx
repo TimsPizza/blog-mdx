@@ -17,13 +17,11 @@ export default async function PostsPage() {
   );
 
   return (
-    <Section>
-      <Container className="space-y-8">
-        <div>
-          <h1 className="text-foreground/90 mb-8 text-3xl font-medium tracking-tight sm:text-4xl">
-            Articles
-          </h1>
-        </div>
+    <Section className="py-2 md:py-4">
+      <Container className="flex flex-col gap-6 px-4">
+        <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">
+          Articles
+        </h1>
         <PostsExplorer posts={posts} categories={categories} />
       </Container>
     </Section>

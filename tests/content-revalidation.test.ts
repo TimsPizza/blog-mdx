@@ -1,3 +1,4 @@
+import { coverMetadata, DEFAULT_FRAME, normalizeFrame } from "@/lib/image-frame";
 import { AppError } from "@/types/error";
 import { errAsync, okAsync, type ResultAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,6 +126,34 @@ describe("content changes invalidate readers in another server instance", () => 
     expect(listing.posts.map((post) => post.slug)).toContain("new-category/new");
     expect(listing.categories.map((category) => category.path)).toContain("new-category");
     expect((await value(reader.content.listAllCategories()))).toContain("new-category");
+  });
+
+  it("preserves the CDN URL and framing across frontmatter, listing and detail reads", async () => {
+    const { api, article, content } = await worker();
+    const frame = { ...DEFAULT_FRAME, width: 512, height: 200, x: 0, y: 85, fit: "contain" as const };
+    const coverImageUrl = "https://cdn.example.com/image.png?w=900&v=4";
+    const path = "notes/framing.mdx";
+    const response = await article.POST(articleRequest("upsert", {
+      path, content: "Framed",
+      meta: { uid: "framing", status: "published", coverImageUrl, ...coverMetadata(frame) },
+    }));
+    expect(response.status).toBe(200);
+    const doc = await value(content.getDocument(path));
+    expect(doc.meta).toMatchObject({ coverImageUrl, coverFrame: frame });
+    const { posts } = await value(api.getPostListingData());
+    expect(posts.find((post) => post.articleUid === "framing")).toMatchObject({
+      featured_media: coverImageUrl, coverFrame: frame,
+    });
+    const { post } = await value(api.getPostByPath("notes/framing"));
+    expect(post.coverFrame).toEqual(frame);
+  });
+
+  it("handles old and malformed cover metadata", async () => {
+    const { content } = await worker();
+    github.seed("content/notes/old.mdx", "---\ncoverImageUrl: https://cdn.example.com/old.png\n---\n");
+    expect((await value(content.getDocument("notes/old.mdx"))).meta.coverFrame).toEqual(DEFAULT_FRAME);
+    expect(normalizeFrame({ width: -1, height: 9999, x: NaN, y: 130, fit: "invalid" }))
+      .toEqual({ width: 160, height: 600, x: 50, y: 100, fit: "cover" });
   });
 
   it("returns edited content and title to an already warm reader", async () => {

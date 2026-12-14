@@ -32,8 +32,8 @@ export async function PostCard({ post }: { post: PostSummary }) {
       href={`/posts/${post.slug}`}
       className={cn(
         "group flex flex-col justify-between gap-8 rounded-lg border",
-        "bg-card text-card-foreground p-4 shadow-sm transition-all",
-        "hover:bg-accent/5 hover:shadow-md",
+        "bg-card text-card-foreground p-4 shadow-sm transition-colors",
+        "hover:border-primary/60",
       )}
     >
       <div className="flex flex-col gap-4">
@@ -41,9 +41,8 @@ export async function PostCard({ post }: { post: PostSummary }) {
           <CoverImage
             src={media.source_url}
             alt={post.title?.rendered || "No Image"}
-            width={400}
-            height={200}
-            containerClassName="bg-muted relative h-48 w-full overflow-hidden rounded-md border"
+            frame={post.coverFrame}
+            className="bg-muted relative h-48 w-full overflow-hidden rounded-md border"
           />
         ) : (
           <div className="bg-muted text-muted-foreground flex h-48 w-full items-center justify-center rounded-md border">

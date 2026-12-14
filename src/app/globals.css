@@ -131,21 +131,6 @@
 }
 
 @layer utilities {
-  @layer components {
-
-    /* Card hover effect */
-    .card-hover {
-      transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
-    }
-
-    .card-hover:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-    }
-  }
-
   /* Reading optimizations */
   .reading-prose {
     @apply prose prose-sm max-w-none prose-headings:scroll-mt-24 prose-headings:font-lxgw prose-headings:tracking-tight prose-headings:text-foreground/90 prose-h2:mt-12 prose-h2:mb-4 prose-h3:mt-8 prose-h3:mb-3 prose-p:my-4 prose-p:first:mt-0 prose-p:last:mb-0 prose-p:font-lxgw prose-p:leading-relaxed prose-p:tracking-wide prose-p:text-foreground/80 prose-a:underline prose-a:decoration-primary/40 prose-a:underline-offset-2 prose-a:text-primary/90 prose-strong:text-foreground prose-strong:font-semibold prose-em:text-foreground/90 prose-em:italic prose-blockquote:border-l-4 prose-blockquote:border-primary/30 prose-blockquote:pl-4 prose-blockquote:pr-0 prose-blockquote:py-1 prose-blockquote:not-italic prose-blockquote:font-normal prose-blockquote:text-foreground/75 prose-code:text-primary prose-code:font-medium prose-code:before:content-none prose-code:after:content-none prose-pre:bg-muted prose-pre:border prose-pre:border-border prose-img:rounded-lg prose-img:shadow-sm prose-hr:my-10 prose-hr:border-border prose-ul:my-4 prose-ul:list-disc prose-ol:my-4 prose-ol:list-decimal prose-li:my-1 prose-li:text-foreground/80 prose-li:marker:text-primary/60 prose-table:my-6 prose-table:w-full prose-table:table-auto prose-thead:border-b prose-thead:border-border prose-th:border-b prose-th:border-border prose-th:px-3 prose-th:py-2 prose-th:text-left prose-th:text-foreground/90 prose-th:font-semibold prose-td:border-b prose-td:border-border prose-td:px-3 prose-td:py-2 prose-td:align-top prose-figure:my-6 prose-figcaption:mt-2 prose-figcaption:text-center prose-figcaption:text-sm prose-figcaption:text-muted-foreground;
@@ -242,19 +227,6 @@
       0 4px 4px rgba(0, 0, 0, 0.2);
   }
 
-  /* Card transitions */
-  .card-hover {
-    @apply transition-all duration-300;
-  }
-
-  .card-hover:hover {
-    @apply -translate-y-1;
-  }
-
-  .dark .card-hover:hover {
-    @apply bg-accent/5;
-  }
-
   /* Grid pattern background */
   .bg-grid-pattern {
     background-image:
@@ -331,4 +303,29 @@
   .divider-tail {
     @apply after:absolute after:h-full after:w-[1px] after:top-0 after:-right-2 after:bg-muted-foreground after:text-muted-foreground after:content-[""] after:scale-x-50 after:scale-y-75;
   }
+}
+
+/* MDXEditor mounts its menus outside the editor, under document.body. */
+:is(.mdxeditor, .mdxeditor-popup-container).article-mdx {
+  --basePageBg: var(--color-background);
+  --baseBase: var(--color-card);
+  --baseBgSubtle: var(--color-background);
+  --baseBg: var(--color-muted);
+  --baseBgHover: color-mix(in srgb, var(--color-foreground) 10%, var(--color-muted));
+  --baseBgActive: color-mix(in srgb, var(--color-foreground) 18%, var(--color-muted));
+  --baseBorder: var(--color-border);
+  --baseText: var(--color-muted-foreground);
+  --baseTextContrast: var(--color-foreground);
+  color: var(--color-foreground);
+}
+
+.article-mdx .mdxeditor-toolbar {
+  top: 4.5rem;
+  flex-wrap: wrap;
+  border-radius: 0;
+  border-block: 1px solid var(--color-border);
+}
+
+.article-mdx .mdxeditor-root-contenteditable {
+  padding: 0.5rem;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ImageFrame } from "@/lib/image-frame";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -8,6 +9,7 @@ export type ArticleDraftData = {
   category: string;
   summary: string;
   coverImageUrl: string;
+  coverFrame: ImageFrame;
   content: string;
   uid: string;
   createdAt: number;
@@ -40,6 +42,7 @@ const isDraftEqual = (a: ArticleDraftData, b: ArticleDraftData) =>
   a.category === b.category &&
   a.summary === b.summary &&
   a.coverImageUrl === b.coverImageUrl &&
+  JSON.stringify(a.coverFrame) === JSON.stringify(b.coverFrame) &&
   a.content === b.content &&
   a.uid === b.uid &&
   a.createdAt === b.createdAt;

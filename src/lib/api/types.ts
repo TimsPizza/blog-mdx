@@ -1,3 +1,4 @@
+import type { ImageFrame } from "@/lib/image-frame";
 export type DocStatus = "draft" | "published" | "archived";
 
 export interface MdxDocument {
@@ -12,6 +13,7 @@ export interface MdxDocumentMeta {
   summary?: string;
   tags?: string[];
   coverImageUrl?: string;
+  coverFrame?: ImageFrame;
   originalCategory?: string;
   status: DocStatus;
   uid: string; // Unique identifier for the document

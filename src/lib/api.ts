@@ -1,3 +1,4 @@
+import type { ImageFrame } from "@/lib/image-frame";
 import { type MdxDocument } from "@/lib/api/types";
 import {
   getDocument,
@@ -19,6 +20,7 @@ export interface PostSummary {
   categories?: number[];
   tags?: string[];
   featured_media?: string | null;
+  coverFrame?: ImageFrame;
   meta?: { views?: number };
   readingTimeMinutes: number;
 }
@@ -151,6 +153,7 @@ function mdxToPost(doc: MdxDocument, categories: Map<string, Category>): Post {
     categories: categoryIds,
     tags: tagList,
     featured_media: cover,
+    coverFrame: doc.meta.coverFrame,
     readingTimeMinutes: Math.max(
       1,
       Math.ceil(stripMarkdown(doc.content).length / 300),
@@ -217,6 +220,7 @@ function toPostSummary(post: Post): PostSummary {
     categories: post.categories,
     tags: post.tags,
     featured_media: post.featured_media,
+    coverFrame: post.coverFrame,
     meta: post.meta,
     readingTimeMinutes: post.readingTimeMinutes,
   };

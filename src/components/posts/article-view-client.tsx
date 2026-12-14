@@ -1,15 +1,15 @@
 "use client";
 
 import { AnimatedListItem } from "@/components/animations/animated-section";
-import { Container } from "@/components/craft";
 import { stripMarkdown } from "@/components/mdx/heading-utils";
 import { ArticleVisitTracker } from "@/components/posts/article-visit-tracker";
 import { TableOfContents } from "@/components/posts/table-of-contents";
 import { Badge } from "@/components/ui/badge";
 import { type Post } from "@/lib/api";
 import { Calendar, Clock } from "lucide-react";
-import Image from "next/image";
 import { type ReactNode, useRef } from "react";
+import { ArticleColumn } from "./article-column";
+import { CoverImage } from "./cover-image";
 import { CommentsSection } from "./comments-section";
 import { ReadingProgress } from "./reading-progress";
 
@@ -55,12 +55,12 @@ export function ArticleViewClient({
       />
       <ReadingProgress articleRef={articleRef} />
       <div ref={articleRef} className="relative">
-        <article className="prose lg:prose-lg xl:prose-xl 2xl:prose-2xl prose-headings:text-foreground/90 prose-p:text-foreground/80 relative mx-auto">
-          <Container className="mb-12 space-y-8">
+        <article className="prose lg:prose-lg xl:prose-xl 2xl:prose-2xl prose-headings:text-foreground/90 prose-p:text-foreground/80 relative mx-auto mb-12 max-w-none!">
+          <ArticleColumn>
             <AnimatedListItem>
               <header className="not-prose">
                 <h1
-                  className="text-foreground mb-4 text-4xl font-bold tracking-tight"
+                  className="text-foreground mb-4! text-4xl wrap-anywhere font-bold tracking-tight"
                   dangerouslySetInnerHTML={{
                     __html: post.title?.rendered || "Untitled",
                   }}
@@ -85,15 +85,12 @@ export function ArticleViewClient({
 
             {media?.source_url && (
               <AnimatedListItem>
-                <div className="relative aspect-video overflow-hidden rounded-lg">
-                  <Image
-                    src={media.source_url}
-                    alt={post.title?.rendered || "No Image"}
-                    className="object-cover"
-                    fill
-                    priority
-                  />
-                </div>
+                <CoverImage
+                  src={media.source_url}
+                  alt=""
+                  frame={post.coverFrame}
+                  priority
+                />
               </AnimatedListItem>
             )}
 
@@ -109,10 +106,13 @@ export function ArticleViewClient({
                 articlePath={articlePath}
               />
             </AnimatedListItem>
-          </Container>
+          </ArticleColumn>
         </article>
 
-        <TableOfContents className="hidden md:!fixed" content={contentSource} />
+        <TableOfContents
+          className="hidden md:!fixed xl:w-[calc(50vw-28rem)] 2xl:w-64"
+          content={contentSource}
+        />
       </div>
     </>
   );

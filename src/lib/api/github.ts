@@ -1,3 +1,4 @@
+import { normalizeFrame } from "@/lib/image-frame";
 import {
   type ArchiveDocRequest,
   type ArchiveDocResponse,
@@ -139,6 +140,15 @@ function normalizeMeta(
     summary: stringValue(meta.summary),
     tags: toStringArray(meta.tags),
     coverImageUrl: stringValue(meta.coverImageUrl),
+    coverFrame: stringValue(meta.coverImageUrl)
+      ? normalizeFrame({
+          width: meta.coverWidth,
+          height: meta.coverHeight,
+          fit: meta.coverFit,
+          x: meta.coverX,
+          y: meta.coverY,
+        })
+      : undefined,
     originalCategory:
       stringValue(meta.originalCategory) ??
       stringValue(meta.category) ??

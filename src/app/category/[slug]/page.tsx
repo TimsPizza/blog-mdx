@@ -35,9 +35,6 @@ export default async function CategoryPage({
           <h1 className="text-foreground/90 mb-4 text-3xl font-medium tracking-tight sm:text-4xl">
             {category.name}
           </h1>
-          <p className="text-muted-foreground text-sm">
-            {category.count} Post(s)
-          </p>
         </div>
 
         <PaginatedPostsGrid

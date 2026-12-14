@@ -1,96 +1,90 @@
 import { CoverImage } from "@/components/posts/cover-image";
-import { Badge } from "@/components/ui/badge";
-import { type Category, type PostSummary } from "@/lib/api";
+import type { Category, PostSummary } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Calendar, Clock } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 interface FeaturedPostCardProps {
   post: PostSummary;
-  coverUrl?: string | null;
   category?: Category | null;
-  className?: string;
-  layout?: "horizontal" | "vertical";
+  view: "list" | "grid";
 }
 
 export function FeaturedPostCard({
   post,
-  coverUrl,
   category,
-  className,
-  layout = "vertical",
+  view,
 }: FeaturedPostCardProps) {
+  const list = view === "list";
   const date = new Date(post.date).toLocaleDateString("en-US", {
     year: "numeric",
-    month: "long",
+    month: "short",
     day: "numeric",
+    timeZone: "UTC",
   });
 
   return (
     <Link
       href={`/posts/${post.slug}`}
       className={cn(
-        "card-hover group bg-card block overflow-hidden rounded-lg border",
-        layout === "horizontal" ? "md:grid md:grid-cols-2" : "space-y-4",
-        "paper-shadow",
-        className,
+        "group focus-visible:outline-ring flex min-w-0 gap-4 focus-visible:outline-offset-4",
+        list
+          ? "items-start py-5 sm:gap-8 sm:py-6"
+          : "bg-card hover:border-primary/60 items-center rounded-xl border p-4 transition-[border-color]",
       )}
     >
-      {coverUrl ? (
-        <CoverImage
-          src={coverUrl}
-          alt={post.title?.rendered || "No Image"}
-          fill
-          priority
-          containerClassName={cn(
-            "relative aspect-video overflow-hidden",
-            layout === "horizontal" && "md:aspect-auto md:h-full",
-          )}
-        />
-      ) : (
-        <div
-          className={cn(
-            "bg-muted flex aspect-video items-center justify-center",
-            layout === "horizontal" && "md:aspect-auto md:h-full",
-          )}
+      {list && (
+        <time
+          dateTime={post.date}
+          className="text-muted-foreground hidden w-28 shrink-0 pt-1 text-sm tabular-nums sm:block"
         >
-          No Image
-        </div>
+          {date}
+        </time>
       )}
-      <div className="border-accent/10 space-y-4 border-t p-3">
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 wrap-anywhere">
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           {category && (
-            <Badge variant="outline" className="rounded-full">
+            <span className="text-foreground/80 font-medium">
               {category.name}
-            </Badge>
+            </span>
           )}
+          <time dateTime={post.date} className={list ? "sm:hidden" : undefined}>
+            {date}
+          </time>
+          <span>{post.readingTimeMinutes} min read</span>
         </div>
-        <div>
-          <h3
-            className="group-hover:text-primary mb-2 text-2xl font-medium transition-colors"
-            dangerouslySetInnerHTML={{
-              __html: post.title?.rendered || "Untitled",
-            }}
-          />
+        <h2
+          className="text-lg leading-snug sm:text-xl font-semibold decoration-primary/60 underline-offset-4 group-hover:underline"
+          dangerouslySetInnerHTML={{
+            __html: post.title.rendered || "Untitled",
+          }}
+        />
+        {post.excerpt.rendered && (
           <p
-            className="text-muted-foreground line-clamp-2"
-            dangerouslySetInnerHTML={{
-              __html:
-                post.excerpt?.rendered.replace(/<[^>]*>/g, "") || "No Excerpt",
-            }}
+            className={cn(
+              "text-muted-foreground line-clamp-2 text-sm leading-relaxed",
+              list && "sm:line-clamp-1",
+            )}
+            dangerouslySetInnerHTML={{ __html: post.excerpt.rendered }}
           />
-        </div>
-        <div className="text-muted-foreground flex items-center gap-4 text-sm">
-          <div className="flex items-center gap-1">
-            <Calendar className="h-4 w-4" />
-            <span>{date}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Clock className="h-4 w-4" />
-            <span>{` ${post.readingTimeMinutes} minute(s)`}</span>
-          </div>
-        </div>
+        )}
       </div>
+      {!list && post.featured_media && (
+        <CoverImage
+          src={post.featured_media}
+          alt=""
+          frame={post.coverFrame}
+          thumbnail
+          className="w-1/4 shrink-0 sm:w-32"
+        />
+      )}
+      {list && (
+        <ArrowUpRight
+          aria-hidden
+          size={18}
+          className="text-muted-foreground group-hover:text-foreground mt-1 shrink-0"
+        />
+      )}
     </Link>
   );
 }

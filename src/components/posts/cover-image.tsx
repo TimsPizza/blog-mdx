@@ -1,85 +1,71 @@
 "use client";
 
+import { DEFAULT_FRAME, type ImageFrame } from "@/lib/image-frame";
 import { cn } from "@/lib/utils";
-import Image from "next/image";
-import { useEffect, useState } from "react";
+import { ImageOff } from "lucide-react";
+import { type Ref, useState } from "react";
 
 type CoverImageProps = {
+  ref?: Ref<HTMLDivElement>;
   src: string;
   alt: string;
-  containerClassName?: string;
-  imageClassName?: string;
-  width?: number;
-  height?: number;
-  fill?: boolean;
-  sizes?: string;
+  frame?: ImageFrame;
+  className?: string;
   priority?: boolean;
+  thumbnail?: boolean;
+  onLoad?: (width: number, height: number) => void;
 };
 
 export function CoverImage({
+  ref,
   src,
   alt,
-  containerClassName,
-  imageClassName,
-  width,
-  height,
-  fill,
-  sizes,
+  frame = DEFAULT_FRAME,
+  className,
   priority,
+  thumbnail,
+  onLoad,
 }: CoverImageProps) {
-  const [bgColor, setBgColor] = useState<string | null>(null);
-
-  useEffect(() => {
-    let canceled = false;
-    if (!src) return;
-    setBgColor(null);
-
-    const img = new window.Image();
-    img.crossOrigin = "anonymous";
-    img.decoding = "async";
-    img.src = src;
-    img.onload = () => {
-      if (canceled) return;
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = 1;
-        canvas.height = 1;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, 1, 1);
-        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-        setBgColor(`rgb(${255 - r}, ${255 - g}, ${255 - b})`);
-      } catch {
-        setBgColor(null);
-      }
-    };
-    img.onerror = () => {
-      if (!canceled) setBgColor(null);
-    };
-
-    return () => {
-      canceled = true;
-    };
-  }, [src]);
-
+  const [failedSrc, setFailedSrc] = useState("");
   return (
     <div
+      ref={ref}
       className={cn(
-        "flex w-full items-center justify-center",
-        containerClassName,
+        "bg-muted text-muted-foreground relative mx-auto flex w-full items-center justify-center overflow-hidden rounded-lg",
+        className,
       )}
-      style={bgColor ? { backgroundColor: bgColor } : undefined}
+      style={{
+        maxWidth: frame.width,
+        maxHeight: frame.height,
+        // Let narrow screens crop wide covers while allowing tall custom frames.
+        aspectRatio: thumbnail ? 1 : Math.min(4 / 3, frame.width / frame.height),
+      }}
     >
-      <Image
-        src={src}
-        alt={alt}
-        width={width}
-        height={height}
-        fill={fill}
-        sizes={sizes}
-        priority={priority}
-        className={cn("h-full w-full object-contain", imageClassName)}
-      />
+      {failedSrc === src ? (
+        <span
+          role="status"
+          className="flex flex-col items-center gap-2 text-center text-xs"
+        >
+          <ImageOff size={16} /> Unavailable
+        </span>
+      ) : (
+        // Use the same CDN resource in the preview and the published article.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={alt}
+          className="absolute inset-0 m-0! size-full! rounded-none!"
+          style={{
+            objectFit: frame.fit,
+            objectPosition: `${frame.x}% ${frame.y}%`,
+          }}
+          loading={priority ? "eager" : "lazy"}
+          onLoad={({ currentTarget }) =>
+            onLoad?.(currentTarget.naturalWidth, currentTarget.naturalHeight)
+          }
+          onError={() => setFailedSrc(src)}
+        />
+      )}
     </div>
   );
 }

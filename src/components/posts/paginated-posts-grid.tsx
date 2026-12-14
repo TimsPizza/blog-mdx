@@ -39,6 +39,7 @@ export function PaginatedPostsGrid({
 
   return (
     <PostsGrid
+      resultCount={posts.length}
       posts={paginatedPosts}
       currentPage={currentPage}
       totalPages={totalPages}

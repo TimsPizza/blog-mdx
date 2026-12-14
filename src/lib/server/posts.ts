@@ -1,3 +1,4 @@
+import type { ImageFrame } from "@/lib/image-frame";
 import { type MdxDocument } from "@/lib/api/types";
 
 export interface PostSummary {
@@ -8,6 +9,7 @@ export interface PostSummary {
   tags?: string[];
   categories?: string[];
   cover?: string | null;
+  coverFrame?: ImageFrame;
   status?: string;
 }
 
@@ -34,6 +36,7 @@ export function mapDocToPost(doc: MdxDocument): PostDetail {
     tags: tagList,
     categories: categorySlugs,
     cover,
+    coverFrame: doc.meta.coverFrame,
     status: stringValue(doc.meta.status),
     content: doc.content,
   };
