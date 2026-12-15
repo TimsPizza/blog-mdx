@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   actionClass,
   AdminSearch,
@@ -26,6 +26,7 @@ import {
   panelClass,
   quietClass,
 } from "./admin-workspace";
+import { type ArticleBatchOp, runArticleBatch } from "./article-batch";
 
 export type ArticleListItem = {
   path: string;
@@ -42,6 +43,8 @@ const tabs = [
   { value: "draft", label: "Drafts" },
   { value: "archived", label: "Archived" },
 ];
+
+const batchLabels = { archive: "Archiving", unarchive: "Restoring", delete: "Deleting" };
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -84,8 +87,13 @@ export default function ArticleAdminClient({
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
   const [newestFirst, setNewestFirst] = useState(true);
-  const [pending, startTransition] = useTransition();
+  const [refreshing, startTransition] = useTransition();
+  const [progress, setProgress] = useState("");
+  const batch = useRef<AbortController | null>(null);
+  const pending = refreshing || Boolean(progress);
   const [error, setError] = useState("");
+
+  useEffect(() => () => batch.current?.abort(), []);
 
   const categories = [...new Set(articles.flatMap((item) => item.categories ?? []))].sort();
   if (category && !categories.includes(category)) categories.push(category);
@@ -116,8 +124,8 @@ export default function ArticleAdminClient({
     setSelected(next);
   }
 
-  function runBulk(op: "archive" | "unarchive" | "delete", targets: ArticleListItem[]) {
-    if (!targets.length || pending) return;
+  async function runBulk(op: ArticleBatchOp, targets: ArticleListItem[]) {
+    if (!targets.length || pending || batch.current) return;
     if (
       op === "delete" &&
       !window.confirm(
@@ -128,25 +136,21 @@ export default function ArticleAdminClient({
     }
 
     setError("");
-    startTransition(async () => {
-      const results = await Promise.allSettled(
-        targets.map(({ path }) =>
-          fetch("/api/article", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ v: 1, op, params: { path, message: `chore: ${op} ${path}` } }),
-          }),
-        ),
-      );
-      const failed = results.filter((result) => result.status === "rejected" || !result.value.ok);
-      if (failed.length) {
-        setError(
-          `Could not update ${failed.length} of ${targets.length} articles. Check the list and try again.`,
-        );
-      }
-      clearSelection();
-      router.refresh();
+    const controller = new AbortController();
+    batch.current = controller;
+    const failed = await runArticleBatch(op, targets, controller.signal, (position) => {
+      setProgress(`${batchLabels[op]} ${position} of ${targets.length}. Keep this page open.`);
     });
+    if (controller.signal.aborted) return;
+    batch.current = null;
+    setProgress("");
+    setSelected(failed);
+    if (failed.size) {
+      setError(
+        `Could not confirm updates for ${failed.size} of ${targets.length} articles. Check the list before retrying.`,
+      );
+    }
+    startTransition(() => router.refresh());
   }
 
   return (
@@ -161,7 +165,7 @@ export default function ArticleAdminClient({
         </Button>
       }
     >
-      <div className={panelClass}>
+      <fieldset disabled={pending} className={cn(panelClass, "min-w-0")}>
         <div className="border-border/70 flex items-center justify-between gap-2 border-b px-4 sm:px-6">
           <div
             className="grid w-full grid-cols-4 gap-2 sm:flex sm:w-auto sm:gap-7"
@@ -269,7 +273,7 @@ export default function ArticleAdminClient({
         {checked.length > 0 && (
           <div className="bg-primary/10 flex flex-wrap items-center gap-2 px-4 py-2 text-sm sm:px-6">
             <span className="mr-auto font-medium max-sm:basis-full" aria-live="polite">
-              {checked.length} selected
+              {progress || `${checked.length} selected`}
             </span>
             {active.length > 0 && (
               <Button
@@ -435,7 +439,7 @@ export default function ArticleAdminClient({
             )}
           </div>
         )}
-      </div>
+      </fieldset>
     </AdminWorkspace>
   );
 }
