@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { actionClass, panelClass, quietClass } from "./admin-workspace";
+import { EditorSkeleton } from "./editor-skeleton";
 import { ImageFraming } from "./image-framing";
 
 const MDXEditor = dynamic(
@@ -23,7 +24,7 @@ const MDXEditor = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <div className="min-h-96 p-5 text-sm">正在加载编辑器…</div>,
+    loading: EditorSkeleton,
   },
 );
 

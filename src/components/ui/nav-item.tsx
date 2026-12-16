@@ -1,4 +1,4 @@
-import React from "react";
+import Link from "next/link";
 
 interface NavItemProps {
   className?: string;
@@ -8,8 +8,8 @@ interface NavItemProps {
 
 const NavItem: React.FC<NavItemProps> = ({ className, href, text }) => {
   return (
-    <div id="nav-item" className={`nav-item ${className}`}>
-      <a href={href}>{text}</a>
+    <div className={`nav-item ${className}`}>
+      <Link href={href}>{text}</Link>
     </div>
   );
 };

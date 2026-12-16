@@ -263,9 +263,11 @@
 }
 
 @layer components {
-  .route-template-section,
-  .route-template-root:not(:has(.route-template-section)) {
-    animation: route-template-enter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  @media (prefers-reduced-motion: no-preference) {
+    .route-template-section,
+    .route-template-root:not(:has(.route-template-section)) {
+      animation: route-template-enter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
   }
 
   @keyframes route-template-enter {
@@ -275,13 +277,6 @@
 
     to {
       transform: translateY(0);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .route-template-root,
-    .route-template-section {
-      animation: none;
     }
   }
 

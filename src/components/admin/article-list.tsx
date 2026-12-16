@@ -365,7 +365,6 @@ export default function ArticleAdminClient({
                 />
                 <div className="min-w-0">
                   <Link
-                    prefetch={false}
                     href={editUrl}
                     className="hover:text-primary font-semibold break-words hover:underline"
                   >
@@ -400,7 +399,6 @@ export default function ArticleAdminClient({
                   {date}
                 </time>
                 <Link
-                  prefetch={false}
                   href={editUrl}
                   aria-label={`Edit ${item.title}`}
                   className="text-muted-foreground hover:bg-muted hover:text-foreground grid size-8 place-items-center rounded-md"

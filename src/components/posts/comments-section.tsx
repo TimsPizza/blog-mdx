@@ -1,9 +1,10 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MessageSquare, ThumbsDown, ThumbsUp, User } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type CommentItem = {
   id: number;
@@ -54,7 +55,7 @@ export function CommentsSection({
 }: CommentsSectionProps) {
   const [items, setItems] = useState<CommentItem[]>([]);
   const [archivedCount, setArchivedCount] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(articleUid || articlePath));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -69,7 +70,7 @@ export function CommentsSection({
     articleUid && articlePath && replyingToId && replyContent.trim().length > 0,
   );
 
-  const fetchComments = async () => {
+  const fetchComments = useCallback(async () => {
     if (!articleUid && !articlePath) return;
     setLoading(true);
     setError(null);
@@ -93,11 +94,11 @@ export function CommentsSection({
     } finally {
       setLoading(false);
     }
-  };
+  }, [articleUid, articlePath]);
 
   useEffect(() => {
     void fetchComments();
-  }, [articleUid, articlePath]);
+  }, [fetchComments]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -245,10 +246,8 @@ export function CommentsSection({
       )}
 
       <div className="space-y-3">
-        {loading && (
-          <div className="text-muted-foreground text-sm">Loading...</div>
-        )}
-        {!loading && items.length === 0 && (
+        {loading && !items.length && <RowsSkeleton label="Loading comments…" />}
+        {!loading && !error && items.length === 0 && (
           <div className="text-muted-foreground text-sm">No comments yet.</div>
         )}
         {tree.map((item) => (

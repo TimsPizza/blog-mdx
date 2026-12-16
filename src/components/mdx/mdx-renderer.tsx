@@ -6,7 +6,8 @@ import { mdxComponentRenderers } from "@/components/mdx/mdx-renderer-registry";
 import { compileMDX } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import rehypePrettyCode from "rehype-pretty-code";
-import type { ReactNode } from "react";
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
 import { isValidElement } from "react";
 
 interface MdxRenderedProps {
@@ -37,6 +38,12 @@ const createHeading = (Tag: "h2" | "h3") => {
 
 const mdxComponents = {
   ...mdxComponentRenderers,
+  a: ({ href, ...props }: ComponentProps<"a">) =>
+    href?.startsWith("/") && !href.startsWith("//") && !props.download ? (
+      <Link href={href} {...props} />
+    ) : (
+      <a href={href} {...props} />
+    ),
   h2: createHeading("h2"),
   h3: createHeading("h3"),
 };

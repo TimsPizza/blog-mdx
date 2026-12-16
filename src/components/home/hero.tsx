@@ -34,7 +34,7 @@ export function Hero() {
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
               <Link
-                href="/posts/categories"
+                href="/category"
                 className="border-input! bg-background hover:bg-accent hover:text-accent-foreground inline-flex items-center rounded-md border px-4 py-2 transition-colors"
               >
                 By Categories

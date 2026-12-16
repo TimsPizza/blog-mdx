@@ -2,7 +2,6 @@
 
 // React and Next Imports
 import Link, { LinkProps } from "next/link";
-import { useRouter } from "next/navigation";
 import * as React from "react";
 
 // Utility Imports
@@ -111,14 +110,10 @@ function MobileLink({
   children,
   ...props
 }: MobileLinkProps) {
-  const router = useRouter();
   return (
     <Link
       href={href}
-      onClick={() => {
-        router.push(href.toString());
-        onOpenChange?.(false);
-      }}
+      onClick={() => onOpenChange?.(false)}
       className={cn(
         "hover:text-primary text-base font-medium transition-colors font-lxgw",
         className,

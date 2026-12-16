@@ -1,8 +1,9 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type AdminSubscriberItem = {
   id: number;
@@ -31,7 +32,7 @@ export function SubscribersAdmin() {
   const [items, setItems] = useState<AdminSubscriberItem[]>([]);
   const [status, setStatus] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [sendLoading, setSendLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export function SubscribersAdmin() {
     }
   };
 
-  const fetchSubscribers = async (nextStatus = status) => {
+  const fetchSubscribers = useCallback(async (nextStatus: StatusFilter) => {
     setLoading(true);
     setError(null);
     try {
@@ -78,11 +79,11 @@ export function SubscribersAdmin() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void fetchSubscribers(status);
-  }, [status]);
+  }, [fetchSubscribers, status]);
 
   useEffect(() => {
     void fetchSubscribeFlag();
@@ -240,15 +241,15 @@ export function SubscribersAdmin() {
             </Button>
           ))}
         </div>
+        {loading && filtered.length > 0 && (
+          <span role="status" className="text-muted-foreground text-sm">Updating…</span>
+        )}
         <Input
           placeholder="Search email or source..."
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="min-w-55"
         />
-        {loading && (
-          <span className="text-muted-foreground text-sm">Loading...</span>
-        )}
       </div>
 
       {error && (
@@ -269,6 +270,7 @@ export function SubscribersAdmin() {
           <span className="text-right">Actions</span>
         </div>
         <div className="divide-y">
+          {loading && filtered.length === 0 && <RowsSkeleton label="Loading subscribers…" />}
           {filtered.map((item) => (
             <div
               key={item.id}
@@ -313,7 +315,7 @@ export function SubscribersAdmin() {
               </div>
             </div>
           ))}
-          {!loading && filtered.length === 0 && (
+          {!loading && !error && filtered.length === 0 && (
             <div className="text-muted-foreground px-4 py-6 text-sm">
               No subscribers found.
             </div>

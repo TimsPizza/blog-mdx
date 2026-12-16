@@ -1,64 +1,54 @@
 import { cn } from "@/lib/utils";
+import type { HTMLAttributes, ReactNode } from "react";
 
-function Skeleton({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("animate-pulse rounded-md bg-muted", className)}
+      aria-hidden="true"
+      className={cn("bg-muted rounded-md motion-safe:animate-pulse", className)}
       {...props}
     />
   );
 }
 
-function ArticleSkeleton() {
+export function LoadingStatus({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="space-y-8">
-      {/* Title */}
-      <div className="space-y-4">
-        <Skeleton className="h-12 w-3/4" />
-        <div className="flex gap-4">
-          <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-5 w-24" />
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="space-y-4">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-3/4" />
-      </div>
-
-      {/* Image placeholder */}
-      <Skeleton className="h-64 w-full" />
-
-      {/* More content */}
-      <div className="space-y-4">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
+    <div role="status" className={className}>
+      <span className="sr-only">{label}</span>
+      {children}
     </div>
   );
 }
 
-function CardSkeleton() {
+export function TextSkeleton() {
   return (
-    <div className="rounded-lg border bg-card">
-      <Skeleton className="aspect-video rounded-t-lg" />
-      <div className="space-y-4 p-6">
-        <Skeleton className="h-4 w-1/4" />
-        <Skeleton className="h-8 w-3/4" />
-        <Skeleton className="h-4 w-full" />
-        <div className="flex gap-4">
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-4 w-24" />
-        </div>
-      </div>
+    <div className="space-y-4">
+      <Skeleton className="h-4 w-11/12" />
+      <Skeleton className="h-4" />
+      <Skeleton className="h-4 w-5/6" />
+      <Skeleton className="h-4 w-3/5" />
     </div>
   );
 }
 
-export { ArticleSkeleton, CardSkeleton, Skeleton };
+export function RowsSkeleton({ label }: { label: string }) {
+  return (
+    <LoadingStatus label={label} className="divide-y">
+      {[1, 2, 3, 4, 5].map((row) => (
+        <div key={row} className="flex items-center gap-6 px-4 py-4">
+          <Skeleton className={row % 2 ? "h-4 w-2/5" : "h-4 w-1/3"} />
+          <Skeleton className="ml-auto hidden h-4 w-20 sm:block" />
+          <Skeleton className="h-6 w-16 rounded-full" />
+        </div>
+      ))}
+    </LoadingStatus>
+  );
+}

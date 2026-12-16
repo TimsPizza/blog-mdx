@@ -1,8 +1,9 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type AdminCommentItem = {
   id: number;
@@ -34,11 +35,11 @@ export function CommentsAdmin() {
   const [items, setItems] = useState<AdminCommentItem[]>([]);
   const [status, setStatus] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchComments = async (nextStatus = status) => {
+  const fetchComments = useCallback(async (nextStatus: StatusFilter) => {
     setLoading(true);
     setError(null);
     try {
@@ -62,11 +63,11 @@ export function CommentsAdmin() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void fetchComments(status);
-  }, [status]);
+  }, [fetchComments, status]);
 
   const filtered = useMemo(() => {
     if (!query.trim()) return items;
@@ -135,15 +136,15 @@ export function CommentsAdmin() {
             </Button>
           ))}
         </div>
+        {loading && filtered.length > 0 && (
+          <span role="status" className="text-muted-foreground text-sm">Updating…</span>
+        )}
         <Input
           placeholder="Search comments..."
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="min-w-55"
         />
-        {loading && (
-          <span className="text-muted-foreground text-sm">Loading...</span>
-        )}
       </div>
 
       {error && (
@@ -159,6 +160,7 @@ export function CommentsAdmin() {
           <span className="text-right">Actions</span>
         </div>
         <div className="divide-y">
+          {loading && filtered.length === 0 && <RowsSkeleton label="Loading comments…" />}
           {filtered.map((item) => (
             <div
               key={item.id}
@@ -219,7 +221,7 @@ export function CommentsAdmin() {
               </div>
             </div>
           ))}
-          {!loading && filtered.length === 0 && (
+          {!loading && !error && filtered.length === 0 && (
             <div className="text-muted-foreground px-4 py-6 text-sm">
               No comments found.
             </div>

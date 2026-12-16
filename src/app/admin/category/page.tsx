@@ -1,5 +1,6 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -16,7 +17,7 @@ const DEFAULT_CATEGORY = "default";
 export default function AdminCategoryPage() {
   const router = useRouter();
   const [categories, setCategories] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -26,12 +27,13 @@ export default function AdminCategoryPage() {
   const [dialogDocs, setDialogDocs] = useState<ArticleSummary[]>([]);
 
   const categoryList = useMemo(() => {
+    if (loading && !categories.length) return [];
     const items = categories.map((item) => item.trim()).filter(Boolean);
     if (!items.includes(DEFAULT_CATEGORY)) {
       return [DEFAULT_CATEGORY, ...items];
     }
     return items;
-  }, [categories]);
+  }, [categories, loading]);
 
   const refreshCategories = async () => {
     setLoading(true);
@@ -181,6 +183,7 @@ export default function AdminCategoryPage() {
           <span className="text-right">操作</span>
         </div>
         <div className="divide-y">
+          {loading && !categories.length && <RowsSkeleton label="正在加载分类…" />}
           {categoryList.map((category) => (
             <div
               key={category}

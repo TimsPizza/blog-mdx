@@ -1,5 +1,6 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -630,11 +631,7 @@ export function VisitsAdmin() {
           )}
         </form>
 
-        {loading && (
-          <p role="status" className="text-muted-foreground py-14 text-center text-sm">
-            Loading visits…
-          </p>
-        )}
+        {loading && <RowsSkeleton label="Loading visits…" />}
         {error && (
           <p
             role="alert"
