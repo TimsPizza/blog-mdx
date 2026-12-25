@@ -10,6 +10,7 @@ import {
 import { Container, Section } from "@/components/craft";
 import { MobileNav } from "@/components/nav/mobile-nav";
 import { mainMenu, siteConfig } from "@/components/nav/nav.config";
+import { ReadingRetry } from "@/components/posts/reading-retry";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
@@ -68,6 +69,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
+          <ReadingRetry />
           <main className="flex min-h-screen w-full flex-col">
             <Nav className={`${lxgw.className} text-lg font-bold`} />
             <div id="content-wrapper" className="min-h-screen flex-1">

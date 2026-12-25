@@ -3,6 +3,7 @@ import {
   foreignKey,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -59,6 +60,8 @@ export const visits = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     articlePath: text("article_path").notNull(),
     articleUid: text("article_uid").notNull(),
+    visitKey: text("visit_key"),
+    completedAt: text("completed_at"),
     ip: text("ip"),
     ua: text("ua"),
     createdAt: text("created_at")
@@ -66,9 +69,23 @@ export const visits = sqliteTable(
       .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
   },
   (table) => [
+    uniqueIndex("visits_key_idx").on(table.visitKey),
     index("visits_path_idx").on(table.articlePath),
     index("visits_uid_idx").on(table.articleUid),
   ],
+);
+
+export const readingBatches = sqliteTable(
+  "reading_batches",
+  {
+    visitKey: text("visit_key")
+      .notNull()
+      .references(() => visits.visitKey, { onDelete: "cascade" }),
+    sequence: integer("sequence").notNull(),
+    points: text("points").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.visitKey, table.sequence] })],
 );
 
 export const logs = sqliteTable(

@@ -27,7 +27,8 @@ export function proxy(req: NextRequest) {
 
   const ip = getClientIp(req);
   if (ip) {
-    const limited = checkRateLimit(ip);
+    // Periodic reading uploads must not exhaust the budget for comments or other APIs.
+    const limited = checkRateLimit(urlPath === "/api/visits" ? `visits:${ip}` : ip);
     if (limited) {
       return NextResponse.json(
         { error: "Too Many Requests" },

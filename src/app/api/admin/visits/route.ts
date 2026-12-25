@@ -12,6 +12,8 @@ type AdminVisitItem = {
   ip: string | null;
   ua: string | null;
   createdAt: string;
+  durationMs: number | null;
+  completedAt: string | null;
 };
 
 type AdminListResponse = {
@@ -99,6 +101,8 @@ export async function GET(request: Request) {
             ip: row.ip ?? null,
             ua: row.ua ?? null,
             createdAt: row.createdAt,
+            durationMs: row.durationMs,
+            completedAt: row.completedAt,
           }));
           return { ok: true, data: { items } } satisfies AdminListResponse;
         });

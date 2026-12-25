@@ -50,6 +50,7 @@ export function ArticleViewClient({
   return (
     <>
       <ArticleVisitTracker
+        articleRef={articleRef}
         articleUid={post.articleUid}
         articlePath={articlePath}
       />

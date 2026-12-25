@@ -29,6 +29,7 @@ import {
   panelClass,
   quietClass,
 } from "./admin-workspace";
+import { formatDuration, VisitReading } from "./visit-reading";
 import { defaults, readVisitFilters, visitFilterParams, visitRequestParams } from "./visit-filters";
 
 type AdminVisitItem = {
@@ -38,6 +39,8 @@ type AdminVisitItem = {
   ip: string | null;
   ua: string | null;
   createdAt: string;
+  durationMs: number | null;
+  completedAt: string | null;
 };
 
 type FilterChange = Partial<typeof defaults>;
@@ -323,6 +326,10 @@ function VisitRow({ item, onFilter }: { item: AdminVisitItem; onFilter: OnFilter
     second: "2-digit",
   });
   const details = [
+    [
+      "Reached comments",
+      item.completedAt ? new Date(item.completedAt).toLocaleString() : "Not recorded",
+    ],
     ["Article path", item.articlePath],
     ["Article UID", item.articleUid],
     ["IP address", item.ip],
@@ -365,7 +372,17 @@ function VisitRow({ item, onFilter }: { item: AdminVisitItem; onFilter: OnFilter
           title={`Filter by path: ${item.articlePath}`}
           onClick={() => onFilter({ articlePath: item.articlePath, exactPath: true })}
         >
-          {item.articlePath}
+          <span className="block truncate">{item.articlePath}</span>
+          {(item.durationMs != null || item.completedAt) && (
+            <span className="text-muted-foreground flex flex-wrap items-center gap-2 pt-1 text-xs font-normal tabular-nums">
+              {item.durationMs != null && <span>{formatDuration(item.durationMs)} active</span>}
+              {item.completedAt && (
+                <span className="rounded bg-emerald-600/10 px-1.5 py-0.5 font-medium text-emerald-800 dark:text-emerald-300">
+                  Completed
+                </span>
+              )}
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -391,14 +408,21 @@ function VisitRow({ item, onFilter }: { item: AdminVisitItem; onFilter: OnFilter
         />
       </div>
       {open && (
-        <dl className="bg-muted/25 grid gap-3 px-4 py-5 text-xs sm:grid-cols-[8rem_1fr] sm:px-6">
-          {details.map(([label, value]) => (
-            <div key={label} className="grid gap-1 sm:contents">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-mono leading-relaxed break-all select-text">{value || "—"}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="bg-muted/25 space-y-4 px-4 py-5 text-xs sm:px-6">
+          {item.durationMs != null ? (
+            <VisitReading id={item.id} />
+          ) : (
+            <p className="text-muted-foreground">No reading samples recorded.</p>
+          )}
+          <dl className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+            {details.map(([label, value]) => (
+              <div key={label} className="grid gap-1 sm:contents">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="font-mono leading-relaxed break-all select-text">{value || "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       )}
     </div>
   );

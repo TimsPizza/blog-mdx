@@ -220,7 +220,11 @@ export function CommentsSection({
   const tree = buildTree(items);
 
   return (
-    <section className="mt-12 space-y-6 border-t pt-8">
+    <section
+      data-article-comments
+      aria-busy={loading}
+      className="mt-12 space-y-6 border-t pt-8"
+    >
       <div className="space-y-2">
         <h2 className="text-2xl font-semibold">Comments</h2>
         <p className="text-muted-foreground text-sm">

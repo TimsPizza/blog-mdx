@@ -8,6 +8,20 @@
       "when": 1769730659426,
       "tag": "0000_freezing_shard",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798224700718,
+      "tag": "0001_reading_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798225659335,
+      "tag": "0002_visit_completion",
+      "breakpoints": true
     }
   ]
 }

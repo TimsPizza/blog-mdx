@@ -23,6 +23,34 @@ GitHub sign-in for admin pages and their APIs. This command binds to loopback.
 It uses the configured data sources, so edits can change real articles and data.
 Keep this server private. Restart with `pnpm dev` to test normal authentication.
 
+### Article reading analytics
+
+Apply [0001 reading progress](drizzle/0001_reading_progress.sql) and then
+[0002 visit completion](drizzle/0002_visit_completion.sql) to the existing D1
+database **before deploying**. Skip migrations already applied. For a new database, apply the SQL
+files in `drizzle/` in numeric order. Existing visits keep their original counts
+and show no samples. Open **Admin → Visits** and expand a new visit to inspect
+its chart. Hover, tap or use the arrow keys to inspect individual timestamps.
+
+Each page view gets its own random key. Depth measures the viewport bottom
+between the first body element and the comments. A short post can start at
+100%. Active time estimates how long the article was visible. It excludes
+hidden tabs, time outside the article, idle periods beyond 60 seconds and
+sampling gaps over three seconds.
+
+**Completed** means the reader scrolled down to the comments after the page,
+article layout and initial comments request were ready. If comments are already
+visible, they must move up during a downward scroll. The first qualifying scroll
+sets `visits.completed_at` once for that visit, independently of depth samples.
+This indicates the reader reached the end, without verifying comprehension.
+
+The tracker checkpoints one sample per second locally. It sends batches every
+15 seconds and on hide or navigation, up to 1,440 batches per visit. Pending
+uploads use at most 100 local storage entries and expire on replay after 24
+hours. The site retries on load, reconnect and periodically. Delivery is best
+effort if storage is disabled, cleared or the reader never returns. D1 stores
+the samples alongside the existing visit metadata until the visit is deleted.
+
 ## Tests
 
 Run `pnpm test` locally, or `pnpm test tests/content-cache-runtime.test.ts` for the

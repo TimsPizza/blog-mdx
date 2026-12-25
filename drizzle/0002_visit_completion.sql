@@ -1,0 +1,1 @@
+ALTER TABLE `visits` ADD `completed_at` text;
