@@ -1,3 +1,4 @@
+import { parseAnchor, type CommentAnchor } from "@/lib/comment-anchor";
 import { CommentsRepository } from "@/lib/db/comments-repo";
 import {
   getClientIp,
@@ -17,6 +18,7 @@ type CommentListItem = {
   content: string;
   createdAt: string;
   parentId: number | null;
+  anchor: CommentAnchor | null;
   upvotes: number;
   downvotes: number;
 };
@@ -75,12 +77,13 @@ export async function GET(request: Request) {
   );
   const result = requireDb().andThen((db) => {
     const repo = new CommentsRepository(db);
-    return repo
-      .listApprovedCached({ articleUid, articlePath })
-      .map(({ items, archivedCount }) => ({
-        ok: true,
-        data: { items, archivedCount },
-      }) satisfies CommentListResponse);
+    return repo.listApprovedCached({ articleUid, articlePath }).map(
+      ({ items, archivedCount }) =>
+        ({
+          ok: true,
+          data: { items, archivedCount },
+        } satisfies CommentListResponse),
+    );
   });
 
   return result.match(
@@ -116,10 +119,19 @@ export async function POST(request: Request) {
         typeof parentIdRaw === "number"
           ? parentIdRaw
           : typeof parentIdRaw === "string" && parentIdRaw.trim()
-            ? Number(parentIdRaw)
-            : null;
+          ? Number(parentIdRaw)
+          : null;
+      if (
+        parentIdRaw != null &&
+        (!parentId || !Number.isSafeInteger(parentId) || parentId < 1)
+      ) {
+        return errAsync(AppError.invalidRequest("Invalid reply target"));
+      }
+      const anchor = parseAnchor(body.anchor);
+      if (body.anchor != null && (!anchor || parentId !== null)) {
+        return errAsync(AppError.invalidRequest("Invalid text selection"));
+      }
       const ip = getClientIp(request);
-      const authorName = ip ?? "Anonymous";
       const authorEmail = normalizeEmail(body.authorEmail ?? body.email);
       const ipHash = ip ? hashIp(ip) : null;
       const userAgent = request.headers.get("user-agent");
@@ -130,11 +142,12 @@ export async function POST(request: Request) {
         .insertComment({
           articleUid,
           articlePath,
-          authorName,
+          authorName: "Anonymous",
+          anchor,
           authorEmail,
           content,
           status: "pending",
-          parentId: Number.isFinite(parentId) ? parentId : null,
+          parentId,
           ipHash,
           userAgent,
           createdAt: now,
@@ -145,7 +158,7 @@ export async function POST(request: Request) {
             ({
               ok: true,
               data: { status: "pending" },
-            }) satisfies CommentSubmitResponse,
+            } satisfies CommentSubmitResponse),
         );
     }),
   );

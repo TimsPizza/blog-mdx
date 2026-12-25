@@ -62,7 +62,7 @@ export const VideoPlayer: FC<VideoPlayerProps> = (props) => {
   const { src, title, poster, autoPlay, loop, controls, muted } = props;
 
   return (
-    <div className="my-4 flex flex-col gap-2">
+    <div data-no-comments className="my-4 flex flex-col gap-2">
       {title ? <p className="text-sm font-medium">{title}</p> : null}
       <video
         src={src}

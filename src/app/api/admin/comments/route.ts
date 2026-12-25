@@ -1,3 +1,4 @@
+import type { CommentAnchor } from "@/lib/comment-anchor";
 import { CommentsRepository } from "@/lib/db/comments-repo";
 import { requireAdminResult } from "@/lib/server/admin-auth";
 import { jsonError } from "@/lib/server/http";
@@ -15,6 +16,7 @@ type AdminCommentItem = {
   content: string;
   status: string;
   parentId: number | null;
+  anchor: CommentAnchor | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -69,6 +71,7 @@ export async function GET(request: Request) {
           content: row.content,
           status: row.status,
           parentId: row.parentId ?? null,
+          anchor: row.anchor,
           createdAt: row.createdAt,
           updatedAt: row.updatedAt,
         }));
@@ -107,6 +110,7 @@ export async function POST(request: Request) {
         const repo = new CommentsRepository(db);
 
         switch (action) {
+          case "unarchive":
           case "approve":
             return repo
               .approveAndInvalidate(ids, now)
@@ -120,16 +124,6 @@ export async function POST(request: Request) {
           case "archive":
             return repo
               .updateStatus(ids, "archived", now)
-              .map(
-                (updated) =>
-                  ({
-                    ok: true,
-                    data: { updated },
-                  }) satisfies AdminActionResponse,
-              );
-          case "unarchive":
-            return repo
-              .updateStatus(ids, "approved", now)
               .map(
                 (updated) =>
                   ({

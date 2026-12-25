@@ -324,3 +324,29 @@
 .article-mdx .mdxeditor-root-contenteditable {
   padding: 0.5rem;
 }
+
+/* iOS long-press callouts can appear independently of the contextmenu event. */
+@media (pointer: coarse) {
+  #article-content[data-inline-comments] :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) {
+    -webkit-touch-callout: none;
+  }
+
+  #article-content[data-inline-comments] :is(a, img, pre, table, figure, button, input, textarea, select, video, audio, [contenteditable], .not-prose, [data-no-comments]),
+  #article-content[data-inline-comments] :is(pre, table, figure, .not-prose, [data-no-comments]) * {
+    -webkit-touch-callout: default;
+  }
+}
+
+/* On narrow screens the discussion opens as a bottom sheet. */
+@media (width < 48rem) {
+  .inline-comment-panel {
+    inset: auto 0 var(--keyboard-offset, 0px) !important;
+    max-height: min(65dvh, calc(var(--visible-height, 100dvh) - 16px));
+    transform: none !important;
+    width: 100%;
+    max-width: none;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

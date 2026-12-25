@@ -1,3 +1,4 @@
+import type { CommentAnchor } from "@/lib/comment-anchor";
 import { sql, type InferInsertModel, type InferSelectModel } from "drizzle-orm";
 import {
   foreignKey,
@@ -26,6 +27,7 @@ export const comments = sqliteTable(
       .notNull()
       .default("pending"),
     parentId: integer("parent_id"),
+    anchor: text("anchor", { mode: "json" }).$type<CommentAnchor>(),
     ipHash: text("ip_hash"),
     userAgent: text("user_agent"),
     createdAt: text("created_at")

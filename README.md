@@ -51,6 +51,24 @@ hours. The site retries on load, reconnect and periodically. Delivery is best
 effort if storage is disabled, cleared or the reader never returns. D1 stores
 the samples alongside the existing visit metadata until the visit is deleted.
 
+### Inline comments
+
+Apply [0003 inline comments](drizzle/0003_inline_comments.sql) once **before deploying**
+this version. Existing comments have a null anchor and remain in the discussion.
+On supporting browsers, select up to 1,000 characters of article text and click
+the comment icon. With inline comments enabled, touch selection in article text
+suppresses the browser context menu where supported. Turn off inline comments in
+the article header to restore the native menu. Code blocks,
+tables and media are excluded. Comments and replies go through the existing
+approval queue. Admin search includes quoted passages.
+
+Pins group threads in the same paragraph and merge adjacent groups based on
+their rendered spacing. Tap a count to read the threads and use the arrows to
+switch passages. Quotes include surrounding text and normalized offsets so
+penciled can relocate them after edits. If a passage cannot be located or the
+browser lacks CSS Custom Highlights, the quote stays in the bottom discussion.
+Public responses hide historical IP-based names. New posts display as anonymous.
+
 ## Tests
 
 Run `pnpm test` locally, or `pnpm test tests/content-cache-runtime.test.ts` for the

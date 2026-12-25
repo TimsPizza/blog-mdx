@@ -22,6 +22,13 @@
       "when": 1798225659335,
       "tag": "0002_visit_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798227035317,
+      "tag": "0003_inline_comments",
+      "breakpoints": true
     }
   ]
 }

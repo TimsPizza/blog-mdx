@@ -6,8 +6,8 @@ import { ArticleVisitTracker } from "@/components/posts/article-visit-tracker";
 import { TableOfContents } from "@/components/posts/table-of-contents";
 import { Badge } from "@/components/ui/badge";
 import { type Post } from "@/lib/api";
-import { Calendar, Clock } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { Calendar, Clock, MessageSquareText } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 import { ArticleColumn } from "./article-column";
 import { CoverImage } from "./cover-image";
 import { CommentsSection } from "./comments-section";
@@ -36,6 +36,8 @@ export function ArticleViewClient({
   children,
 }: ArticleViewClientProps) {
   const articleRef = useRef<HTMLDivElement | null>(null);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const [showPins, setShowPins] = useState(true);
   const articlePath = post.articlePath ?? `${post.slug}.mdx`;
 
   // estimate reading time
@@ -80,6 +82,21 @@ export function ArticleViewClient({
                     <Clock className="h-4 w-4" />
                     <span>{` ${readingTime} minute(s)`}</span>
                   </div>
+                  {post.articleUid && (!root || CSS.highlights) && (
+                    <button
+                      type="button"
+                      aria-pressed={showPins}
+                      onClick={() => setShowPins(!showPins)}
+                      title={
+                        showPins
+                          ? "Hide inline comments"
+                          : "Show inline comments"
+                      }
+                      className="text-muted-foreground hover:text-primary aria-pressed:text-primary dark:aria-pressed:text-[#edbd9b] inline-flex cursor-pointer items-center gap-1.5 rounded-md py-1 text-sm"
+                    >
+                      <MessageSquareText size={15} /> Inline comments
+                    </button>
+                  )}
                 </div>
               </header>
             </AnimatedListItem>
@@ -96,16 +113,24 @@ export function ArticleViewClient({
             )}
 
             <AnimatedListItem>
-              <div id="article-content" className="reading-prose">
-                {children}
+              <div ref={setRoot} className="relative">
+                <div id="article-content" className="reading-prose">
+                  {children}
+                </div>
               </div>
             </AnimatedListItem>
 
             <AnimatedListItem>
-              <CommentsSection
-                articleUid={post.articleUid}
-                articlePath={articlePath}
-              />
+              {post.articleUid && (
+                <CommentsSection
+                  key={post.articleUid}
+                  articleUid={post.articleUid}
+                  articlePath={articlePath}
+                  root={root}
+                  showPins={showPins}
+                  enablePins={() => setShowPins(true)}
+                />
+              )}
             </AnimatedListItem>
           </ArticleColumn>
         </article>

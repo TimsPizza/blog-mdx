@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { ReadCache } from "@/lib/cache/read-cache";
 import { CachePool } from "@/lib/db/cache-pool";
 import { comments, type Comment, type NewComment } from "@/lib/db/schema";
@@ -16,6 +17,7 @@ type CommentListItem = {
   content: string;
   createdAt: string;
   parentId: number | null;
+  anchor: Comment["anchor"];
   upvotes: number;
   downvotes: number;
 };
@@ -179,8 +181,8 @@ async function flushVotes(batch: VoteEvent[]) {
             downvotes: sql<number>`${comments.downvotes} + ${delta.down}`,
           }
         : delta.up > 0
-          ? { upvotes: sql<number>`${comments.upvotes} + ${delta.up}` }
-          : { downvotes: sql<number>`${comments.downvotes} + ${delta.down}` };
+        ? { upvotes: sql<number>`${comments.upvotes} + ${delta.up}` }
+        : { downvotes: sql<number>`${comments.downvotes} + ${delta.down}` };
     await db.update(comments).set(updates).where(eq(comments.id, id));
   }
 }
@@ -228,7 +230,12 @@ export class CommentsRepository {
     ]).map(([rows, archivedCount]) => {
       const items: CommentListItem[] = rows.map((row) => ({
         id: row.id,
-        authorName: row.authorName ?? null,
+        // Older comments used the visitor IP as a display name.
+        authorName:
+          row.authorName && !isIP(row.authorName)
+            ? row.authorName
+            : "Anonymous",
+        anchor: row.anchor,
         content: row.content,
         createdAt: row.createdAt,
         parentId: row.parentId ?? null,
@@ -253,10 +260,30 @@ export class CommentsRepository {
   }
 
   insertComment(payload: NewComment): ResultAsync<void, AppError> {
+    const insert = () =>
+      ResultAsync.fromPromise(
+        this.db.insert(comments).values(payload),
+        (error) => dbError("Failed to save comment", error),
+      ).map(() => undefined);
+    if (payload.parentId == null) return insert();
     return ResultAsync.fromPromise(
-      this.db.insert(comments).values(payload),
-      (error) => dbError("Failed to save comment", error),
-    ).map(() => undefined);
+      this.db
+        .select({ id: comments.id })
+        .from(comments)
+        .where(
+          and(
+            eq(comments.id, payload.parentId),
+            eq(comments.articleUid, payload.articleUid),
+            eq(comments.status, "approved"),
+          ),
+        )
+        .get(),
+      (error) => dbError("Failed to load parent comment", error),
+    ).andThen((row) =>
+      row
+        ? insert()
+        : errAsync(AppError.invalidRequest("Invalid reply target")),
+    );
   }
 
   updateStatus(
@@ -270,14 +297,20 @@ export class CommentsRepository {
         .set({ status, updatedAt })
         .where(inArray(comments.id, ids)),
       (error) => dbError("Failed to update comments", error),
-    ).map(() => ids.length);
+    ).map(() => {
+      invalidateByIds(ids);
+      return ids.length;
+    });
   }
 
   deleteByIds(ids: number[]): ResultAsync<number, AppError> {
     return ResultAsync.fromPromise(
       this.db.delete(comments).where(inArray(comments.id, ids)),
       (error) => dbError("Failed to delete comments", error),
-    ).map(() => ids.length);
+    ).map(() => {
+      invalidateByIds(ids);
+      return ids.length;
+    });
   }
 
   approveAndInvalidate(
@@ -287,7 +320,6 @@ export class CommentsRepository {
     return this.getArticleRefsByIds(ids).andThen((refs) =>
       this.updateStatus(ids, "approved", updatedAt).map((count) => {
         invalidateByRefs(refs);
-        invalidateByIds(ids);
         return count;
       }),
     );
@@ -336,13 +368,11 @@ export class CommentsRepository {
         });
 
     return getCounts.andThen((current) =>
-      ResultAsync.fromPromise(
-        votePool.add({ id, direction }),
-        (error) =>
-          AppError.fromUnknown(error, {
-            tag: "DB",
-            message: "Failed to enqueue vote",
-          }),
+      ResultAsync.fromPromise(votePool.add({ id, direction }), (error) =>
+        AppError.fromUnknown(error, {
+          tag: "DB",
+          message: "Failed to enqueue vote",
+        }),
       ).andThen((result) => {
         if (result.isErr()) {
           return errAsync(result.error);

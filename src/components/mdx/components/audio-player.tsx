@@ -52,7 +52,7 @@ export const AudioPlayer: FC<AudioPlayerProps> = (props) => {
   const { src, title, autoPlay, loop, controls } = props;
 
   return (
-    <div className="my-4 flex flex-col gap-2">
+    <div data-no-comments className="my-4 flex flex-col gap-2">
       {title ? <p className="text-sm font-medium">{title}</p> : null}
       <audio
         src={src}

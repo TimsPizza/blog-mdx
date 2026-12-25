@@ -1,5 +1,6 @@
 "use client";
 
+import type { CommentAnchor } from "@/lib/comment-anchor";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ type AdminCommentItem = {
   authorName: string | null;
   authorEmail: string | null;
   content: string;
+  anchor: CommentAnchor | null;
   status: string;
   createdAt: string;
 };
@@ -76,6 +78,7 @@ export function CommentsAdmin() {
       (item) =>
         item.articlePath.toLowerCase().includes(q) ||
         item.content.toLowerCase().includes(q) ||
+        item.anchor?.quote.toLowerCase().includes(q) ||
         (item.authorName ?? "").toLowerCase().includes(q) ||
         (item.authorEmail ?? "").toLowerCase().includes(q),
     );
@@ -154,7 +157,7 @@ export function CommentsAdmin() {
       )}
 
       <div className="rounded-md border">
-        <div className="text-muted-foreground grid grid-cols-[1fr,160px,140px] items-center gap-4 border-b px-4 py-2 text-sm font-medium">
+        <div className="text-muted-foreground grid grid-cols-[minmax(0,1fr)_5rem_7rem] md:grid-cols-[minmax(0,1fr)_160px_140px] items-center gap-4 border-b px-4 py-2 text-sm font-medium">
           <span>Comment</span>
           <span>Status</span>
           <span className="text-right">Actions</span>
@@ -164,7 +167,7 @@ export function CommentsAdmin() {
           {filtered.map((item) => (
             <div
               key={item.id}
-              className="grid grid-cols-[1fr,160px,140px] items-start gap-4 px-4 py-3"
+              className="grid grid-cols-[minmax(0,1fr)_5rem_7rem] md:grid-cols-[minmax(0,1fr)_160px_140px] items-start gap-4 px-4 py-3"
             >
               <div className="space-y-1">
                 <div className="text-sm font-medium">
@@ -177,7 +180,13 @@ export function CommentsAdmin() {
                 <div className="text-muted-foreground text-xs">
                   {formatDate(item.createdAt)}
                 </div>
-                <p className="text-sm">{item.content}</p>
+                {item.anchor && (
+                  <blockquote className="border-primary/60 bg-muted/60 my-2 max-h-32 overflow-auto rounded-r-md border-l-2 px-3 py-2 text-sm wrap-anywhere">
+                    <span className="text-muted-foreground block text-xs">Quoted passage</span>
+                    {item.anchor.quote}
+                  </blockquote>
+                )}
+                <p className="text-sm wrap-anywhere">{item.content}</p>
               </div>
               <div className="text-muted-foreground text-sm">{item.status}</div>
               <div className="flex flex-col items-end gap-2">
